@@ -54,6 +54,7 @@ function pointsForStreak(streak) {
 // var (comma-separated) without touching the rest of the code.
 const DOUBLE_POINT_DAYS = new Set([
   "2026-11-18",
+  "2026-11-25",
   ...String(process.env.DOUBLE_POINT_DAYS || "").split(",").map((d) => d.trim()).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)),
 ]);
 
