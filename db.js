@@ -213,6 +213,52 @@ async function initDb() {
     await query(`ALTER TABLE wurthle_users ADD COLUMN IF NOT EXISTS leaderboard_opt_in_at TIMESTAMPTZ`);
     await query(`ALTER TABLE wurthle_users ADD COLUMN IF NOT EXISTS is_test INTEGER DEFAULT 0`);
 
+    // Badges (see wurthle-badges.js)
+    await query(`
+      CREATE TABLE IF NOT EXISTS wurthle_badges (
+        customer_number TEXT NOT NULL,
+        badge TEXT NOT NULL,
+        month TEXT NOT NULL,
+        points_at_unlock INTEGER,
+        unlocked_at TIMESTAMPTZ DEFAULT NOW(),
+        code TEXT,
+        code_at TIMESTAMPTZ,
+        seen_at TIMESTAMPTZ,
+        PRIMARY KEY (customer_number, badge)
+      )
+    `);
+    await query(`
+      CREATE TABLE IF NOT EXISTS wurthle_reward_codes (
+        id SERIAL PRIMARY KEY,
+        reward TEXT NOT NULL,
+        pool TEXT NOT NULL DEFAULT '',
+        code TEXT NOT NULL,
+        shared INTEGER NOT NULL DEFAULT 0,
+        assigned_to TEXT,
+        assigned_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `);
+    await query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_w_reward_code ON wurthle_reward_codes(reward, pool, code)`);
+    await query(`
+      CREATE TABLE IF NOT EXISTS wurthle_gifts (
+        month TEXT PRIMARY KEY,
+        description TEXT NOT NULL,
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `);
+    await query(`
+      CREATE TABLE IF NOT EXISTS wurthle_podium (
+        month TEXT NOT NULL,
+        place INTEGER NOT NULL,
+        customer_number TEXT NOT NULL,
+        points INTEGER NOT NULL,
+        seen_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        PRIMARY KEY (month, place)
+      )
+    `);
+
     await query(`CREATE INDEX IF NOT EXISTS idx_w_attempts ON wurthle_attempts(customer_number, puzzle_date)`);
     // One row per attempt slot, so parallel guesses can't exceed the limit.
     // Drop any duplicate slots left from before this index existed.

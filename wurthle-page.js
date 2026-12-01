@@ -3,6 +3,7 @@
 
 const { WURTH_LOGO_SRC } = require("./wurth-logo");
 const { FONT_PRELOADS, BASE_CSS } = require("./wurthle-theme");
+const { MILESTONES } = require("./wurthle-badges");
 
 function getWurthleHTML() {
   return `<!DOCTYPE html>
@@ -625,7 +626,8 @@ ${BASE_CSS}
   .lb-rank, .lb-points, .avatar,
   .wurthle-tile, .example-tile, .wurthle-key, .dist-bar,
   .btn, .login-form button, .lb-optin-cta, .lb-me-chip,
-  .promo-title, .promo-badge {
+  .promo-title, .promo-badge,
+  .bd-total, .bd-name, .podium-title, .bm-name {
     font-family: var(--font-head);
     font-weight: 800;
     letter-spacing: 0.01em;
@@ -660,6 +662,66 @@ ${BASE_CSS}
   .pw-form { max-width: none; }
   #change-pw-btn { flex-shrink: 0; }
 
+  /* ─── Badges ─────────────────────────────────────────────── */
+  .bd-total { font-size: 46px; line-height: 1; position: relative; z-index: 1; }
+  .bd-total small { font-size: 18px; color: rgba(255,255,255,0.7); margin-left: 4px; }
+  .bd-next { font-size: 15px; margin-top: 12px; position: relative; z-index: 1; }
+  .bd-progress {
+    height: 10px; background: rgba(255,255,255,0.16); border-radius: 100px;
+    margin-top: 10px; overflow: hidden; position: relative; z-index: 1;
+  }
+  .bd-progress-fill { height: 100%; width: 0; background: var(--wurth-red); border-radius: 100px; transition: width 0.7s var(--ease); }
+  .bd-progress-ends { display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,0.6); margin-top: 6px; position: relative; z-index: 1; }
+  .bd-list { display: grid; gap: 12px; margin-bottom: 14px; }
+  .bd-card {
+    display: flex; gap: 14px; align-items: center; position: relative; overflow: hidden;
+    background: var(--surface); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow-sm);
+  }
+  .bd-card.unlocked::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--wurth-red); }
+  .bd-img { width: 92px; height: 92px; flex-shrink: 0; position: relative; }
+  .bd-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .bd-card.locked .bd-img img { filter: grayscale(1); opacity: 0.35; }
+  .bd-lock {
+    position: absolute; right: 0; bottom: 2px; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center;
+  }
+  .bd-info { flex: 1; min-width: 0; }
+  .bd-name { font-size: 21px; line-height: 1.05; }
+  .bd-meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .bd-card.unlocked .bd-meta { color: var(--wurth-red); }
+  .bd-reward { font-size: 14px; color: var(--ink-2); margin-top: 6px; line-height: 1.35; }
+  .bd-code {
+    display: flex; align-items: center; gap: 8px; margin-top: 10px;
+    background: var(--bg-chip); border-radius: var(--radius-sm); padding: 5px 5px 5px 12px;
+  }
+  .bd-code code { flex: 1; min-width: 0; font-family: Consolas, 'Courier New', monospace; font-size: 16px; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+  .bd-copy { height: 32px; padding: 0 14px; font-size: 14px; flex-shrink: 0; }
+  .bd-pending { margin-top: 8px; font-size: 13px; color: var(--muted); font-style: italic; line-height: 1.4; }
+  .bd-shop { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--wurth-red); text-decoration: underline; text-underline-offset: 2px; }
+  .podium-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .podium-row:last-child { border-bottom: none; }
+  .podium-medal { width: 52px; height: 52px; flex-shrink: 0; }
+  .podium-medal svg { display: block; width: 100%; height: 100%; }
+  .podium-title { font-size: 18px; line-height: 1.1; }
+  .podium-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .bd-note { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .end-badge { font-size: 13px; color: var(--ink-2); margin: -6px 0 14px; }
+  .end-badge:empty { display: none; }
+  .end-badge a { color: var(--wurth-red); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .bm-body { text-align: center; }
+  .bm-img { width: 172px; height: 172px; margin: 2px auto 8px; animation: badgePop 0.6s var(--ease); }
+  .bm-img img, .bm-img svg { width: 100%; height: 100%; object-fit: contain; display: block; }
+  @keyframes badgePop {
+    0% { transform: scale(0.6) rotate(-6deg); opacity: 0; }
+    60% { transform: scale(1.06) rotate(2deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0); }
+  }
+  .bm-name { font-size: 30px; line-height: 1.05; }
+  .bm-text { font-size: 14.5px; color: var(--ink-2); margin-top: 6px; line-height: 1.45; }
+  .bm-text strong { font-family: var(--font-head); font-weight: 800; font-size: 18px; color: var(--wurth-red); letter-spacing: 0.01em; }
+  .bm-body .bd-code { text-align: left; margin-top: 14px; }
+  .bm-actions { margin-top: 18px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
   /* Small phones (320–360px wide): keep the board and keyboard on screen */
   @media (max-width: 360px) {
     .wurthle-wrap { padding: 14px 8px 48px; }
@@ -668,7 +730,10 @@ ${BASE_CSS}
     .wurthle-key { min-width: 0; height: 50px; font-size: 15px; }
     .wurthle-key.wide { font-size: 11px; }
     .account-bar { padding: 12px; }
-    .tab-btn { font-size: 13px; }
+    .tab-btn { font-size: 13px; padding: 10px 2px; }
+    .bd-img { width: 72px; height: 72px; }
+    .bd-card { padding: 12px; gap: 10px; }
+    .bd-name { font-size: 19px; }
   }
 </style>
 </head>
@@ -704,7 +769,7 @@ ${BASE_CSS}
       <button type="submit" id="register-btn">Create account &amp; play</button>
       <div class="login-error" id="register-error"></div>
     </form>
-    <a class="terms-link" href="/wurthle/terms">Play · Spend · Win — Terms &amp; Conditions</a>
+    <a class="terms-link" href="/wurthle/terms">Terms &amp; Conditions</a>
   </div>
 
   <!-- ─── Main app shell ─── -->
@@ -728,6 +793,7 @@ ${BASE_CSS}
     <div class="tabs">
       <button class="tab-btn active" data-tab="game">Puzzle</button>
       <button class="tab-btn" data-tab="leaderboard">Leaderboard</button>
+      <button class="tab-btn" data-tab="badges">Badges</button>
       <button class="tab-btn" data-tab="account">Account</button>
     </div>
 
@@ -771,6 +837,7 @@ ${BASE_CSS}
       <div id="endpanel" class="end-panel">
         <div id="endstatus" class="end-status"></div>
         <div id="endpoints" class="end-points"></div>
+        <div id="endbadge" class="end-badge"></div>
         <div class="end-actions">
           <button id="sharebtn" class="btn btn-primary">Share result</button>
           <button id="gotoleaderboardbtn" class="btn btn-ghost">View leaderboard →</button>
@@ -781,13 +848,13 @@ ${BASE_CSS}
     <!-- ─── Leaderboard tab ─── -->
     <div class="tab-panel" id="tab-leaderboard">
       <div class="lb-hero">
-        <div class="lb-hero-eyebrow">Play · Spend · Win · November</div>
-        <div class="lb-hero-title">Climb the leaderboard, win a 50″ Xiaomi TV.</div>
-        <div class="lb-hero-sub">Top 50 point-earners who also spend £500+ on the eShop in November go into the prize draw. <a href="/wurthle/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a></div>
+        <div class="lb-hero-eyebrow" id="lb-eyebrow">This month’s leaderboard</div>
+        <div class="lb-hero-title">Finish in the top three to win a podium badge.</div>
+        <div class="lb-hero-sub" id="lb-sub">Points you win this month count here. The leaderboard starts fresh on the 1st of every month.</div>
         <div class="lb-hero-stats">
           <div>
             <div class="lb-stat-val" id="lb-my-points">0</div>
-            <div class="lb-stat-label">Your Nov points</div>
+            <div class="lb-stat-label" id="lb-my-label">Your points</div>
           </div>
           <div>
             <div class="lb-stat-val" id="lb-my-rank">—</div>
@@ -804,12 +871,29 @@ ${BASE_CSS}
         <div class="lb-optin-icon">!</div>
         <div class="lb-optin-text">
           <strong>You're not on the leaderboard yet.</strong>
-          <div class="small">Opt in to show your name and enter the Play · Spend · Win draw. By opting in you agree to the <a href="/wurthle/terms" target="_blank" rel="noopener">terms</a>.</div>
+          <div class="small">Opt in to show your name instead of “Anonymous player”. By opting in you agree to the <a href="/wurthle/terms" target="_blank" rel="noopener">terms</a>.</div>
         </div>
         <button class="lb-optin-cta" id="lb-optin-cta">Opt in</button>
       </div>
 
       <div id="lb-content"></div>
+    </div>
+
+    <!-- ─── Badges tab ─── -->
+    <div class="tab-panel" id="tab-badges">
+      <div class="lb-hero">
+        <div class="lb-hero-eyebrow">Your Würthle points</div>
+        <div class="bd-total"><span id="bd-total">0</span><small>pts</small></div>
+        <div class="bd-next" id="bd-next"></div>
+        <div class="bd-progress" id="bd-progress"><div class="bd-progress-fill" id="bd-progress-fill"></div></div>
+        <div class="bd-progress-ends" id="bd-progress-ends"><span id="bd-from"></span><span id="bd-to"></span></div>
+        <div class="lb-hero-sub">Your points add up month after month. Each badge unlocks once and comes with a reward for the Würth eShop.</div>
+      </div>
+      <div class="bd-list" id="bd-list"></div>
+      <div class="card">
+        <div class="card-label">Monthly podium</div>
+        <div id="bd-podium"></div>
+      </div>
     </div>
 
     <!-- ─── Account tab ─── -->
@@ -832,8 +916,8 @@ ${BASE_CSS}
       <div class="card">
         <div class="opt-row">
           <div class="opt-text">
-            <div class="opt-title">Show my name on the November leaderboard</div>
-            <div class="opt-sub">Required for the Play · Spend · Win draw. By turning this on you agree to the <a href="/wurthle/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>. You can turn it off any time.</div>
+            <div class="opt-title">Show my name on the leaderboard</div>
+            <div class="opt-sub">Shown as e.g. “Jamie B.” instead of “Anonymous player”. By turning this on you agree to the <a href="/wurthle/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>. You can turn it off any time.</div>
           </div>
           <div class="toggle" id="optin-toggle" role="switch" aria-checked="false" tabindex="0"></div>
         </div>
@@ -917,6 +1001,15 @@ ${BASE_CSS}
         <tr><td>Double points day</td><td>2&times; pts</td></tr>
       </table>
     </div>
+
+    <div class="help-section">
+      <div class="card-label">Unlock badges</div>
+      <table class="help-table">
+        ${MILESTONES.map((m) => `<tr><td>${m.name} · ${m.monthly ? "free gift" : m.reward.replace(" your next eShop order", "")}</td><td>${m.points} pts</td></tr>`).join("\n        ")}
+        <tr><td>Top three of the month</td><td>Podium badge</td></tr>
+      </table>
+      <div style="font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.45;">Points add up across months. Each badge unlocks once.</div>
+    </div>
   </div>
 </div>
 
@@ -935,6 +1028,21 @@ ${BASE_CSS}
     </div>
     <div class="card-label">Guess distribution</div>
     <div id="distribution"></div>
+  </div>
+</div>
+
+<!-- ─── Badge unlocked ─── -->
+<div id="badgemodal" class="overlay-panel" role="dialog" aria-modal="true" aria-labelledby="bm-name">
+  <div class="overlay-header">
+    <div class="overlay-title" id="bm-title">Badge unlocked</div>
+    <button class="overlay-close" id="closebadgebtn" aria-label="Close">×</button>
+  </div>
+  <div class="overlay-body bm-body">
+    <div class="bm-img" id="bm-img"></div>
+    <div class="bm-name" id="bm-name"></div>
+    <div class="bm-text" id="bm-text"></div>
+    <div id="bm-code"></div>
+    <div class="bm-actions"><button class="btn btn-primary" id="bm-see">See my badges</button></div>
   </div>
 </div>
 
@@ -1215,6 +1323,10 @@ ${BASE_CSS}
       document.getElementById('endstatus').textContent = 'The word was ' + answer;
       document.getElementById('endpoints').textContent = 'Streak reset · come back tomorrow';
     }
+    const nb = state && state.badges ? state.badges.next : null;
+    document.getElementById('endbadge').innerHTML = nb
+      ? nb.needed + ' more ' + (nb.needed === 1 ? 'point' : 'points') + ' to unlock <strong>' + escapeHtml(nb.name) + '</strong> · <a data-goto="badges">See badges</a>'
+      : '';
   }
 
   // ─── Double points banner ─────────────────────────────────────────
@@ -1278,6 +1390,8 @@ ${BASE_CSS}
     if (s.mustChangePassword && !pwModal.classList.contains('show')) openPasswordModal(true);
 
     renderActivity(s.activity);
+    renderBadges(s.badges);
+    queueCelebrations(s);
 
     buildBoard();
     buildKeyboard();
@@ -1348,6 +1462,10 @@ ${BASE_CSS}
   function renderLeaderboard(data) {
     const container = document.getElementById('lb-content');
     const myPts = state && state.campaign ? state.campaign.points : 0;
+    const monthName = (data.campaign && data.campaign.label) || (state && state.campaign && state.campaign.label) || 'This month';
+    document.getElementById('lb-eyebrow').textContent = monthName + ' leaderboard';
+    document.getElementById('lb-sub').textContent = 'Points you win in ' + monthName + ' count here. The leaderboard starts fresh on the 1st of every month.';
+    document.getElementById('lb-my-label').textContent = 'Your ' + monthName.slice(0, 3) + ' points';
     document.getElementById('lb-my-points').textContent = myPts;
     document.getElementById('lb-total').textContent = data.totalPlayers || 0;
 
@@ -1364,8 +1482,8 @@ ${BASE_CSS}
     if (!data.top.length) {
       container.innerHTML =
         '<div class="lb-empty">' +
-          '<div class="lb-empty-title">The race begins 1 November</div>' +
-          '<div class="lb-empty-sub">Points earned during November 2026 count toward the leaderboard. Keep playing daily to build your streak.</div>' +
+          '<div class="lb-empty-title">The ' + escapeHtml(monthName) + ' race starts now</div>' +
+          '<div class="lb-empty-sub">Solve today’s Würthle to get on the board. The top three at the end of the month win a podium badge.</div>' +
         '</div>';
       return;
     }
@@ -1384,9 +1502,6 @@ ${BASE_CSS}
       '</div>';
     });
     html += '</div>';
-    if (data.top.length >= 50) {
-      html += '<div class="lb-cutoff" style="margin-top: 10px; border-radius: var(--radius-sm);">— Draw cutoff —</div>';
-    }
 
     if (data.me) {
       html += '<div class="lb-pinned">' +
@@ -1401,6 +1516,131 @@ ${BASE_CSS}
 
     container.innerHTML = html;
   }
+
+  // ─── Badges ───────────────────────────────────────────────────────
+  const LOCK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const PLACE_WORD = { 1: '1st', 2: '2nd', 3: '3rd' };
+
+  function medalSvg(place) {
+    const rim = { 1: '#D9A520', 2: '#A9AEB5', 3: '#B8733A' }[place] || '#A9AEB5';
+    return '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+      '<path d="M18 2 H28 L36 22 H26 Z" fill="#A30000"/>' +
+      '<path d="M46 2 H36 L28 22 H38 Z" fill="#CC0000"/>' +
+      '<circle cx="32" cy="41" r="21" fill="' + rim + '"/>' +
+      '<circle cx="32" cy="41" r="16" fill="#1A1A1A"/>' +
+      '<text x="32" y="47.5" text-anchor="middle" font-family="Wuerth Extra Bold Cond, Arial Narrow, Arial, sans-serif" font-weight="800" font-size="18" fill="#fff">#' + place + '</text>' +
+    '</svg>';
+  }
+  function shortDate(v) { return v ? new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''; }
+
+  function codeBox(m) {
+    if (!m.code) return '<div class="bd-pending">Your code is on its way. Check back here soon.</div>';
+    return '<div class="bd-code"><code>' + escapeHtml(m.code) + '</code>' +
+      '<button class="btn btn-primary bd-copy" data-code="' + escapeHtml(m.code) + '">Copy</button></div>' +
+      '<a class="bd-shop" href="https://eshop.wurth.co.uk" target="_blank" rel="noopener">Use it on the Würth eShop</a>';
+  }
+
+  function renderBadges(b) {
+    const list = document.getElementById('bd-list');
+    if (!b) {
+      list.innerHTML = '<div class="card"><div class="empty-note">Badges couldn’t load just now. Try again later.</div></div>';
+      return;
+    }
+    document.getElementById('bd-total').textContent = b.total;
+    const ends = document.getElementById('bd-progress-ends');
+    if (b.next) {
+      const span = Math.max(1, b.next.points - b.next.from);
+      const pct = Math.max(0, Math.min(100, (b.total - b.next.from) / span * 100));
+      document.getElementById('bd-next').textContent = b.next.needed + ' more ' + (b.next.needed === 1 ? 'point' : 'points') + ' to unlock ' + b.next.name;
+      document.getElementById('bd-progress-fill').style.width = pct + '%';
+      document.getElementById('bd-from').textContent = b.next.from + ' pts';
+      document.getElementById('bd-to').textContent = b.next.points + ' pts';
+      ends.style.display = '';
+    } else {
+      document.getElementById('bd-next').textContent = 'You’ve unlocked every badge. Legend.';
+      document.getElementById('bd-progress-fill').style.width = '100%';
+      ends.style.display = 'none';
+    }
+    list.innerHTML = b.milestones.map(function(m) {
+      return '<div class="bd-card ' + (m.unlocked ? 'unlocked' : 'locked') + '">' +
+        '<div class="bd-img"><img src="' + m.image + '" alt="" loading="lazy">' + (m.unlocked ? '' : '<span class="bd-lock">' + LOCK_SVG + '</span>') + '</div>' +
+        '<div class="bd-info">' +
+          '<div class="bd-name">' + escapeHtml(m.name) + '</div>' +
+          '<div class="bd-meta">' + (m.unlocked ? 'Unlocked ' + shortDate(m.unlockedAt) : 'Unlocks at ' + m.points + ' pts') + '</div>' +
+          '<div class="bd-reward">' + escapeHtml(m.reward) + '</div>' +
+          (m.unlocked ? codeBox(m) : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+    document.getElementById('bd-podium').innerHTML = b.podium.length
+      ? b.podium.map(function(p) {
+          return '<div class="podium-row"><div class="podium-medal">' + medalSvg(p.place) + '</div>' +
+            '<div><div class="podium-title">' + PLACE_WORD[p.place] + ' · ' + escapeHtml(p.label) + '</div>' +
+            '<div class="podium-sub">' + p.points + ' points that month</div></div></div>';
+        }).join('')
+      : '<div class="bd-note">Finish a month in the top three of the leaderboard to earn a podium badge. The ' + escapeHtml(b.month.label) + ' leaderboard is live now.</div>';
+  }
+
+  // Unlock celebrations: one at a time, then tell the server they've been seen.
+  let celebrateQueue = [];
+  let celebrating = false;
+  const seenNow = { badges: [], podium: [] };
+  function queueCelebrations(s) {
+    const b = s.badges;
+    if (!b || celebrating || s.mustChangePassword) return;
+    celebrateQueue = b.milestones.filter(function(m) { return m.isNew; }).map(function(m) { return { badge: m }; })
+      .concat(b.podium.filter(function(p) { return p.isNew; }).map(function(p) { return { podium: p }; }));
+    if (celebrateQueue.length) { celebrating = true; setTimeout(nextCelebration, 900); }
+  }
+  function nextCelebration() {
+    const item = celebrateQueue.shift();
+    if (!item) {
+      celebrating = false;
+      if (seenNow.badges.length || seenNow.podium.length) {
+        const body = { badges: seenNow.badges.splice(0), podium: seenNow.podium.splice(0) };
+        api('/badges/seen', 'POST', body).catch(function() {});
+        if (state && state.badges) {
+          state.badges.milestones.forEach(function(m) { if (body.badges.indexOf(m.id) >= 0) m.isNew = false; });
+          state.badges.podium.forEach(function(p) { if (body.podium.indexOf(p.month) >= 0) p.isNew = false; });
+        }
+      }
+      return;
+    }
+    if (item.badge) {
+      const m = item.badge;
+      document.getElementById('bm-title').textContent = 'Badge unlocked';
+      document.getElementById('bm-img').innerHTML = '<img src="' + m.image + '" alt="">';
+      document.getElementById('bm-name').textContent = m.name;
+      document.getElementById('bm-text').innerHTML = 'You’ve reached ' + m.points + ' points.<br><strong>' + escapeHtml(m.reward) + '</strong>';
+      document.getElementById('bm-code').innerHTML = codeBox(m);
+      seenNow.badges.push(m.id);
+    } else {
+      const p = item.podium;
+      document.getElementById('bm-title').textContent = 'Podium badge';
+      document.getElementById('bm-img').innerHTML = medalSvg(p.place);
+      document.getElementById('bm-name').textContent = PLACE_WORD[p.place] + ' in ' + p.label;
+      document.getElementById('bm-text').textContent = 'You finished ' + PLACE_WORD[p.place] + ' on the ' + p.label + ' leaderboard with ' + p.points + ' points.';
+      document.getElementById('bm-code').innerHTML = '';
+      seenNow.podium.push(p.month);
+    }
+    openOverlay(badgeModal);
+  }
+
+  document.addEventListener('click', async function(e) {
+    if (!e.target.closest) return;
+    const copy = e.target.closest('.bd-copy');
+    if (copy) {
+      try { await navigator.clipboard.writeText(copy.dataset.code); toast('Code copied', 1500); }
+      catch (err) { toast('Press and hold the code to copy it', 2200); }
+      return;
+    }
+    const go = e.target.closest('[data-goto]');
+    if (go) {
+      e.preventDefault();
+      document.querySelector('[data-tab="' + go.dataset.goto + '"]').click();
+      window.scrollTo(0, 0);
+    }
+  });
 
   // Opt-in toggle (Account tab + leaderboard prompt)
   async function setOptIn(optIn) {
@@ -1446,14 +1686,23 @@ ${BASE_CSS}
   const helpModal = document.getElementById('helpmodal');
   const statsModal = document.getElementById('statsmodal');
   const pwModal = document.getElementById('pwmodal');
-  const panels = [helpModal, statsModal, pwModal];
+  const badgeModal = document.getElementById('badgemodal');
+  const panels = [helpModal, statsModal, pwModal, badgeModal];
   let pwForced = false;
   function openOverlay(panel) { panels.forEach(function(p) { p.classList.remove('show'); }); panel.classList.add('show'); dimmer.classList.add('show'); }
   function closeOverlay() {
     if (pwForced && pwModal.classList.contains('show')) return;
+    const wasBadge = badgeModal.classList.contains('show');
     panels.forEach(function(p) { p.classList.remove('show'); });
     dimmer.classList.remove('show');
+    if (wasBadge) setTimeout(nextCelebration, 250);
   }
+  document.getElementById('closebadgebtn').addEventListener('click', closeOverlay);
+  document.getElementById('bm-see').addEventListener('click', function() {
+    closeOverlay();
+    document.querySelector('[data-tab="badges"]').click();
+    window.scrollTo(0, 0);
+  });
 
   function openPasswordModal(forced) {
     pwForced = !!forced;

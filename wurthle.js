@@ -4,15 +4,19 @@ const { query } = require("./db");
 const { SECRET } = require("./tokens");
 const { hashPassword, verifyPassword } = require("./passwords");
 const { VALID_GUESSES, puzzleNoFor, answerForDate, scoreGuess } = require("./wurthle-words");
+const badges = require("./wurthle-badges");
 
 const router = express.Router();
 
 const MAX_ATTEMPTS = 5;
 
-// ─── PLAY. SPEND. WIN. campaign window ───────────────────────────────
-const CAMPAIGN_START = process.env.CAMPAIGN_START || "2026-11-01";
-const CAMPAIGN_END   = process.env.CAMPAIGN_END   || "2026-11-30";
+// ─── Leaderboard: calendar month, starts fresh on the 1st ────────────
+// (November 2026 was the PLAY. SPEND. WIN. campaign.)
 const LEADERBOARD_SIZE = 50;
+function leaderboardWindow(dateStr) {
+  const month = badges.monthOf(dateStr);
+  return { month, label: badges.monthName(month), ...badges.monthBounds(month) };
+}
 
 // ─── Accounts ───────────────────────────────────────────────────────
 // Würth UK customer numbers start with 308.
@@ -274,13 +278,24 @@ router.get("/state", requireAuth, async (req, res) => {
       [customerNumber]
     );
 
+    const lb = leaderboardWindow(dateStr);
     const [campaignRow] = await query(
       `SELECT COALESCE(SUM(points_earned), 0)::int AS pts
        FROM wurthle_results
        WHERE customer_number = ? AND puzzle_date BETWEEN ? AND ?`,
-      [customerNumber,CAMPAIGN_START, CAMPAIGN_END]
+      [customerNumber, lb.start, lb.end]
     );
     const campaignPoints = campaignRow ? campaignRow.pts : 0;
+
+    // Badges never stop the game loading.
+    let badgeInfo = null;
+    try {
+      await badges.ensurePodiums(dateStr);
+      await badges.syncBadges(customerNumber, user.balance, dateStr);
+      badgeInfo = await badges.badgeState(customerNumber, user.balance, dateStr);
+    } catch (err) {
+      console.error("wurthle/state badges error:", err);
+    }
 
     res.json({
       user: { customerNumber: user.customer_number, name: user.name },
@@ -307,10 +322,13 @@ router.get("/state", requireAuth, async (req, res) => {
       leaderboardOptIn: !!user.leaderboard_opt_in,
       mustChangePassword: !!user.must_change_password,
       campaign: {
-        start: CAMPAIGN_START,
-        end: CAMPAIGN_END,
+        start: lb.start,
+        end: lb.end,
+        month: lb.month,
+        label: lb.label,
         points: campaignPoints,
       },
+      badges: badgeInfo,
     });
   } catch (err) {
     console.error("wurthle/state error:", err);
@@ -384,7 +402,10 @@ function anonymiseName(name) {
 router.get("/leaderboard", requireAuth, async (req, res) => {
   try {
     const { customerNumber: me } = req.user;
+    const lb = leaderboardWindow(todayKey());
 
+    // Test accounts are hidden from everyone but themselves, matching the
+    // podium badges, which leave them out.
     const fullRanked = await query(
       `SELECT
           u.customer_number AS customer_number,
@@ -395,10 +416,11 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
        FROM wurthle_results r
        JOIN wurthle_users u ON u.customer_number = r.customer_number
        WHERE r.puzzle_date BETWEEN ? AND ?
+         AND (COALESCE(u.is_test, 0) = 0 OR u.customer_number = ?)
        GROUP BY u.customer_number, u.name, u.leaderboard_opt_in
        HAVING SUM(r.points_earned) > 0
        ORDER BY points DESC, reached_at ASC`,
-      [CAMPAIGN_START, CAMPAIGN_END]
+      [lb.start, lb.end, me]
     );
 
     const ranked = fullRanked.map((r, i) => ({
@@ -413,7 +435,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     const meRow = ranked.find((r) => r.isMe) || null;
 
     res.json({
-      campaign: { start: CAMPAIGN_START, end: CAMPAIGN_END, size: LEADERBOARD_SIZE },
+      campaign: { start: lb.start, end: lb.end, month: lb.month, label: lb.label, size: LEADERBOARD_SIZE },
       top,
       me: meRow && meRow.rank > LEADERBOARD_SIZE ? meRow : null,
       totalPlayers: ranked.length,
@@ -479,6 +501,7 @@ router.post("/guess", requireAuth, async (req, res) => {
     const won = guess === puzzle.answer;
     const finished = won || attemptNo === MAX_ATTEMPTS;
     let pointsEarned = 0;
+    let newBadges = [];
     let newStreak = user.streak;
     let newBalance = user.balance;
     let newMaxStreak = user.max_streak;
@@ -528,6 +551,11 @@ router.post("/guess", requireAuth, async (req, res) => {
         await addActivity(customerNumber,
           `Würthle #${puzzle.puzzle_no} solved (${attemptNo}/${MAX_ATTEMPTS})${isDoublePointsDay(dateStr) ? " · double points" : ""}`,
           pointsEarned);
+        try {
+          newBadges = await badges.syncBadges(customerNumber, newBalance, dateStr);
+        } catch (err) {
+          console.error("wurthle/guess badges error:", err);
+        }
       }
     }
 
@@ -542,9 +570,23 @@ router.post("/guess", requireAuth, async (req, res) => {
       balance: newBalance,
       streak: newStreak,
       maxStreak: newMaxStreak,
+      newBadges,
     });
   } catch (err) {
     console.error("wurthle/guess error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ─── POST /api/wurthle/badges/seen ──────────────────────────────────
+// The unlock celebration has been shown: don't show it again.
+router.post("/badges/seen", requireAuth, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const list = (v) => (Array.isArray(v) ? v.slice(0, 20).map(String) : []);
+    res.json(await badges.markSeen(req.user.customerNumber, { badges: list(body.badges), podium: list(body.podium) }));
+  } catch (err) {
+    console.error("wurthle/badges/seen error:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });

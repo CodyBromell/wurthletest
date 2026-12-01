@@ -57,6 +57,11 @@ Campaign terms are at `/wurthle/terms` and linked from the sign-in screen, the l
 - **Daily report** (opens first) — live from the database, refreshes every 5 minutes while open: today's games (who, when, won/lost/still playing, points, streak) against yesterday, campaign totals (sign-ups, played, came back, regulars, opt-ins, guesses to win), day-by-day charts, a week-by-week table, the top 10 and a six-month sign-up outlook. Print / save as PDF from the button. Accounts ticked **Test** on the Players tab are left out.
 - **Players** — totals (all time, today, last 7 days, played today, leaderboard opt-ins) and a searchable player list: customer number, name, sign-up and last sign-in times, games played/won, November points, balance, opt-in time and account status.
 - **Download CSV** — every player, for the prize draw and spend checks.
+- **Rewards** (badges trial from December 2026) — players unlock **The Bit Box** (100 total points, 5% off), **The Ratchet** (150, 10% off) and **The ORSY Unlock** (200, that month's free gift) once each, with points carried over from every month; the top three of each month get a #1/#2/#3 podium badge, worked out automatically on the 1st (November 2026 onwards, test accounts left out). The leaderboard is now per calendar month. On this tab:
+  - **Add reward codes**: paste eShop codes for a badge, either single-use codes (one per player, handed out in order) or one shared code everyone gets. Gift codes are per month. Players who unlocked before codes were loaded see "your code is on its way" and get one the moment you add codes.
+  - **Free gift of the month**: what the ORSY Unlock gift is; players see it on the badge.
+  - Lists of who unlocked what (with the code they got), who is closest to their next badge, and the podium.
+  - Badge names, targets and rewards live in `wurthle-badges.js` (`MILESTONES`); pictures in `public/badges/`.
 - **Reset password** — gives the customer a one-time temporary password (e.g. `k7mq-x2rt-9vha`) and unlocks the account. Pass it on via their sales rep; when they sign in with it they must choose their own password. Staff never know a customer's real password.
 
 To change the admin password, update `ADMIN_PASSWORD` in Vercel and redeploy.

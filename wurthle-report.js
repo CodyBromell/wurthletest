@@ -33,7 +33,7 @@ function countBy(items, keyFn) {
 
 const time = (v) => (v ? new Date(v).getTime() : 0);
 
-function buildDailyReport({ date, now, campaign, users, activity, results, doublePoints }) {
+function buildDailyReport({ date, now, campaign, month, users, activity, results, doublePoints }) {
   const nowMs = time(now);
   const real = users.filter((u) => !u.is_test);
   const people = new Map(real.map((u) => [u.customer_number, { ...u, days: new Map(), first: null }]));
@@ -174,9 +174,10 @@ function buildDailyReport({ date, now, campaign, users, activity, results, doubl
   }
 
   // ── Leaderboard (same order as the game: points, then who got there first) ─
+  const lbWindow = month || campaign; // the leaderboard is per calendar month from December 2026
   const scores = new Map();
   for (const r of games) {
-    if (r.date < campaign.start || r.date > campaign.end) continue;
+    if (r.date < lbWindow.start || r.date > lbWindow.end) continue;
     const s = scores.get(r.customer_number) || { points: 0, reachedAt: 0 };
     s.points += r.points;
     if (r.points > 0) s.reachedAt = Math.max(s.reachedAt, time(r.created_at));
@@ -202,7 +203,7 @@ function buildDailyReport({ date, now, campaign, users, activity, results, doubl
     daily,
     weeks,
     projection,
-    leaderboard: { top: ranked.slice(0, 10), scoring: ranked.length },
+    leaderboard: { top: ranked.slice(0, 10), scoring: ranked.length, label: lbWindow.label || null },
   };
 }
 

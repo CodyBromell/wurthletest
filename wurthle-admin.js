@@ -9,6 +9,7 @@ const { SECRET } = require("./tokens");
 const { hashPassword, generateTemporaryPassword } = require("./passwords");
 const { buildDailyReport } = require("./wurthle-report");
 const { isDoublePointsDay, nextDoublePointsDay } = require("./wurthle");
+const badges = require("./wurthle-badges");
 
 const router = express.Router();
 
@@ -198,10 +199,146 @@ router.get("/daily", requireAdmin, async (req, res) => {
     res.json(buildDailyReport({
       date, now, users, activity, results,
       campaign: { start: CAMPAIGN_START, end: CAMPAIGN_END },
+      month: { ...badges.monthBounds(badges.monthOf(date)), label: badges.monthName(badges.monthOf(date)) },
       doublePoints: { today: isDoublePointsDay(date), next: nextDoublePointsDay(date) },
     }));
   } catch (err) {
     console.error("admin/daily error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ─── Badges and rewards ─────────────────────────────────────────────
+// GET  /rewards              everything the Rewards tab shows
+// POST /rewards/codes        add codes { reward, month?, codes, shared }
+// POST /rewards/codes/clear  remove unused codes { reward, month? }
+// POST /rewards/gift         set a month's free gift { month, description }
+function rewardPool(body) {
+  const m = badges.MILESTONE_BY_ID[String(body.reward || "")];
+  if (!m) return { error: "Choose which badge the codes are for." };
+  if (m.monthly && !badges.isMonth(body.month)) return { error: "Choose the month for the free gift codes." };
+  return { milestone: m, month: m.monthly ? body.month : null, pool: m.monthly ? body.month : "" };
+}
+
+router.get("/rewards", requireAdmin, async (req, res) => {
+  try {
+    const date = new Date().toISOString().slice(0, 10);
+    const month = badges.monthOf(date);
+    await badges.ensurePodiums(date);
+    const pools = await query(
+      `SELECT reward, pool, shared, COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE assigned_to IS NULL)::int AS unused,
+              MAX(code) FILTER (WHERE shared = 1) AS shared_code
+       FROM wurthle_reward_codes GROUP BY reward, pool, shared ORDER BY reward, pool`
+    );
+    const gifts = await query(`SELECT month, description FROM wurthle_gifts ORDER BY month`);
+    const unlocks = await query(
+      `SELECT b.badge, b.month, b.unlocked_at, b.points_at_unlock, b.code, b.customer_number, u.name, COALESCE(u.is_test, 0) AS is_test
+       FROM wurthle_badges b LEFT JOIN wurthle_users u ON u.customer_number = b.customer_number
+       ORDER BY b.unlocked_at DESC`
+    );
+    const podium = await query(
+      `SELECT p.month, p.place, p.points, p.customer_number, u.name
+       FROM wurthle_podium p LEFT JOIN wurthle_users u ON u.customer_number = p.customer_number
+       ORDER BY p.month DESC, p.place`
+    );
+    const closest = await query(
+      `SELECT name, customer_number, balance FROM wurthle_users
+       WHERE password_hash IS NOT NULL AND COALESCE(is_test, 0) = 0 AND balance < ?
+       ORDER BY balance DESC LIMIT 10`,
+      [badges.MILESTONES[badges.MILESTONES.length - 1].points]
+    );
+    res.json({
+      month: { key: month, label: badges.monthLabel(month), next: badges.nextMonth(month), nextLabel: badges.monthLabel(badges.nextMonth(month)) },
+      milestones: badges.MILESTONES,
+      pools, gifts,
+      unlocks: unlocks.map((u) => ({ ...u, monthLabel: badges.monthLabel(u.month) })),
+      podium: podium.map((p) => ({ ...p, monthLabel: badges.monthLabel(p.month) })),
+      closest: closest.map((c) => {
+        const next = badges.MILESTONES.find((m) => m.points > c.balance);
+        return { ...c, next: next ? next.name : null, needed: next ? next.points - c.balance : 0 };
+      }),
+    });
+  } catch (err) {
+    console.error("admin/rewards error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/rewards/codes", requireAdmin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const p = rewardPool(body);
+    if (p.error) return res.status(400).json({ error: p.error });
+    const codes = [...new Set(String(body.codes || "").split(/[\s,;]+/).map((c) => c.trim()).filter(Boolean))];
+    if (!codes.length) return res.status(400).json({ error: "Paste at least one code." });
+    if (codes.some((c) => c.length > 64)) return res.status(400).json({ error: "Codes can be up to 64 characters." });
+    if (codes.length > 5000) return res.status(400).json({ error: "Add up to 5,000 codes at a time." });
+    let added = 0;
+    if (body.shared === true) {
+      if (codes.length !== 1) return res.status(400).json({ error: "A shared code is one code that everyone gets. Paste just one." });
+      // The new shared code replaces any earlier one; players keep codes already given.
+      await query(`DELETE FROM wurthle_reward_codes WHERE reward = ? AND pool = ? AND shared = 1`, [p.milestone.id, p.pool]);
+      const ins = await query(
+        `INSERT INTO wurthle_reward_codes (reward, pool, code, shared) VALUES (?, ?, ?, 1)
+         ON CONFLICT (reward, pool, code) DO NOTHING RETURNING id`,
+        [p.milestone.id, p.pool, codes[0]]
+      );
+      added = ins.length;
+      if (!added) return res.status(400).json({ error: "That code is already loaded as a single-use code for this badge." });
+    } else {
+      for (const code of codes) {
+        const ins = await query(
+          `INSERT INTO wurthle_reward_codes (reward, pool, code, shared) VALUES (?, ?, ?, 0)
+           ON CONFLICT (reward, pool, code) DO NOTHING RETURNING id`,
+          [p.milestone.id, p.pool, code]
+        );
+        added += ins.length;
+      }
+    }
+    const handed = await badges.assignWaiting(p.milestone.id, p.month);
+    console.log(`[admin] ${added} ${body.shared === true ? "shared" : "single-use"} code(s) added for ${p.milestone.id} ${p.pool}`);
+    res.json({ added, skipped: codes.length - added, given: handed.given, stillWaiting: handed.waiting - handed.given });
+  } catch (err) {
+    console.error("admin/rewards/codes error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/rewards/codes/clear", requireAdmin, async (req, res) => {
+  try {
+    const p = rewardPool(req.body || {});
+    if (p.error) return res.status(400).json({ error: p.error });
+    const del = await query(
+      `DELETE FROM wurthle_reward_codes WHERE reward = ? AND pool = ? AND assigned_to IS NULL RETURNING id`,
+      [p.milestone.id, p.pool]
+    );
+    console.log(`[admin] ${del.length} unused code(s) removed for ${p.milestone.id} ${p.pool}`);
+    res.json({ removed: del.length });
+  } catch (err) {
+    console.error("admin/rewards/clear error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/rewards/gift", requireAdmin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    if (!badges.isMonth(body.month)) return res.status(400).json({ error: "Choose a month." });
+    const description = String(body.description || "").trim().replace(/\s+/g, " ");
+    if (!description) {
+      await query(`DELETE FROM wurthle_gifts WHERE month = ?`, [body.month]);
+      return res.json({ month: body.month, description: null });
+    }
+    if (description.length > 120) return res.status(400).json({ error: "Keep the gift description under 120 characters." });
+    await query(
+      `INSERT INTO wurthle_gifts (month, description) VALUES (?, ?)
+       ON CONFLICT (month) DO UPDATE SET description = EXCLUDED.description, updated_at = NOW()`,
+      [body.month, description]
+    );
+    res.json({ month: body.month, description });
+  } catch (err) {
+    console.error("admin/rewards/gift error:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });

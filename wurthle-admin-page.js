@@ -121,7 +121,27 @@ ${BASE_CSS}
     padding: 6px 10px; border-radius: 6px; white-space: nowrap; opacity: 0; transition: opacity 0.1s;
   }
   .tip.show { opacity: 1; }
-  @media (max-width: 1000px) { .tiles.six { grid-template-columns: repeat(3, 1fr); } }
+  /* Rewards */
+  .rw-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .rw-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 16px 18px; min-width: 0; }
+  .rw-top { display: flex; gap: 12px; align-items: center; }
+  .rw-top img { width: 64px; height: 64px; object-fit: contain; flex-shrink: 0; }
+  .rw-name { font-size: 21px; line-height: 1.05; }
+  .rw-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .rw-line { font-size: 13.5px; margin-top: 10px; line-height: 1.45; }
+  .rw-warn { color: var(--wurth-red); }
+  .rw-form { display: grid; gap: 14px; }
+  .rw-form label { display: grid; gap: 6px; font-size: 13.5px; color: var(--ink-2); }
+  .rw-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .rw-row label { min-width: 220px; }
+  .rw-row label.grow { flex: 1; }
+  .rw-form textarea { resize: vertical; font-family: Consolas, 'Courier New', monospace; font-size: 14px; }
+  .rw-form label.rw-check { display: flex; align-items: center; gap: 8px; }
+  .rw-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .rw-msg { font-size: 13.5px; color: var(--success); }
+  .rw-msg.err { color: var(--wurth-red); }
+  code.rw-code { font-family: Consolas, 'Courier New', monospace; font-size: 13.5px; background: var(--bg-chip); padding: 1px 6px; border-radius: 4px; }
+  @media (max-width: 1000px) { .tiles.six { grid-template-columns: repeat(3, 1fr); } .rw-grid { grid-template-columns: 1fr; } }
   @media (max-width: 760px) {
     .tiles, .tiles.six { grid-template-columns: repeat(2, 1fr); }
     .charts { grid-template-columns: 1fr; }
@@ -130,7 +150,7 @@ ${BASE_CSS}
   }
   @media print {
     body { background: #fff; }
-    .bar .btn, .tabs, .rep-actions, #tab-players, .toast, .tip { display: none !important; }
+    .bar .btn, .tabs, .rep-actions, #tab-players, #tab-rewards, .toast, .tip { display: none !important; }
     .main { padding: 0; max-width: none; }
     .tile, .card, .table-wrap { box-shadow: none; border: 1px solid var(--line-2); }
     .section { break-inside: avoid; }
@@ -197,7 +217,46 @@ ${BASE_CSS}
     <div class="tabs" role="tablist">
       <button class="tab active" role="tab" aria-selected="true" data-tab="report">Daily report</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="players">Players</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="rewards">Rewards</button>
     </div>
+
+    <section class="tab-panel" id="tab-rewards" hidden>
+      <div class="rep-head">
+        <div><h2 class="head">Badges &amp; rewards</h2><div class="sub">Codes are handed out automatically the moment a player unlocks a badge.</div></div>
+        <div class="rep-actions"><button class="btn ghost small" id="rw-refresh">Refresh</button></div>
+      </div>
+      <div id="rw-body"><div class="empty">Loading…</div></div>
+      <div class="section">
+        <h3 class="head">Add reward codes</h3>
+        <form class="card rw-form" id="rw-codes-form" novalidate>
+          <div class="rw-row">
+            <label>Badge<select class="field" id="rw-reward"></select></label>
+            <label id="rw-month-wrap">Gift month<select class="field" id="rw-month"></select></label>
+          </div>
+          <label>Codes<textarea class="field" id="rw-codes" rows="5" placeholder="One code per line. You can paste a column straight from Excel."></textarea></label>
+          <label class="rw-check"><input type="checkbox" class="chk" id="rw-shared" /> One shared code: everyone who unlocks this badge gets the same code</label>
+          <div class="rw-actions">
+            <button class="btn" type="submit" id="rw-add">Add codes</button>
+            <button class="btn ghost" type="button" id="rw-clear">Remove unused codes</button>
+            <span class="rw-msg" id="rw-codes-msg"></span>
+          </div>
+        </form>
+      </div>
+      <div class="section">
+        <h3 class="head">Free gift of the month</h3>
+        <form class="card rw-form" id="rw-gift-form" novalidate>
+          <div class="rw-row">
+            <label>Month<select class="field" id="rw-gift-month"></select></label>
+            <label class="grow">What's the gift?<input class="field" id="rw-gift" maxlength="120" placeholder="e.g. Würth ZEBRA bit holder" /></label>
+          </div>
+          <div class="rw-actions">
+            <button class="btn" type="submit" id="rw-gift-save">Save gift</button>
+            <span class="rw-msg" id="rw-gift-msg"></span>
+          </div>
+        </form>
+      </div>
+      <div id="rw-lists"></div>
+    </section>
 
     <section class="tab-panel" id="tab-report">
       <div class="rep-head">
@@ -430,8 +489,11 @@ ${BASE_CSS}
     });
     $('tab-report').hidden = name !== 'report';
     $('tab-players').hidden = name !== 'players';
+    $('tab-rewards').hidden = name !== 'rewards';
     if (name === 'report') {
       if (!report || reportStale || Date.now() - reportLoadedAt > 60000) loadReport(); else drawCharts();
+    } else if (name === 'rewards') {
+      loadRewards();
     } else {
       load();
     }
@@ -599,9 +661,9 @@ ${BASE_CSS}
     }
 
     // Leaderboard
-    h += '<div class="section"><h3 class="head">Leaderboard<span class="pill">Top 10 of ' + plural(lb.scoring, 'player') + ' with points</span></h3>';
+    h += '<div class="section"><h3 class="head">' + esc(lb.label ? lb.label + ' leaderboard' : 'Leaderboard') + '<span class="pill">Top 10 of ' + plural(lb.scoring, 'player') + ' with points</span></h3>';
     if (lb.top.length) {
-      h += '<div class="table-wrap"><table><thead><tr><th>#</th><th>Player</th><th>November points</th><th>Today</th><th>Streak</th><th>Days played</th><th>On the public board</th></tr></thead><tbody>' +
+      h += '<div class="table-wrap"><table><thead><tr><th>#</th><th>Player</th><th>' + esc(lb.label || 'Month') + ' points</th><th>Today</th><th>Streak</th><th>Days played</th><th>On the public board</th></tr></thead><tbody>' +
         lb.top.map(function(p) {
           return '<tr><td class="num">' + p.rank + '</td><td>' + (p.name ? esc(p.name) : dash()) + '</td>' +
             '<td class="num">' + p.points + '</td>' +
@@ -613,7 +675,7 @@ ${BASE_CSS}
     } else {
       h += '<div class="card empty">No points scored yet.</div>';
     }
-    h += '<div class="foot">Ties go to whoever reached the total first. The top 50 who spend £500+ go into the TV draw.</div></div>';
+    h += '<div class="foot">Ties go to whoever reached the total first. The top three when the month ends get podium badges (see the Rewards tab).</div></div>';
 
     // Six-month outlook
     if (P) {
@@ -668,6 +730,153 @@ ${BASE_CSS}
   }, REFRESH_MS);
   document.addEventListener('visibilitychange', function() {
     if (document.visibilityState === 'visible' && token && currentTab === 'report' && Date.now() - reportLoadedAt > REFRESH_MS) loadReport();
+  });
+
+  // ─── Rewards ──────────────────────────────────────────────────────
+  var rewards = null;
+  async function loadRewards() {
+    $('rw-refresh').disabled = true;
+    try {
+      renderRewards(await api('/rewards', 'GET', null, 20000));
+    } catch (e) {
+      if (token) {
+        toast(e.message);
+        if (!rewards) $('rw-body').innerHTML = '<div class="card empty">' + esc(e.message) + '</div>';
+      }
+    } finally {
+      $('rw-refresh').disabled = false;
+    }
+  }
+  $('rw-refresh').addEventListener('click', loadRewards);
+
+  function poolInfo(r, reward, pool) {
+    var rows = r.pools.filter(function(p) { return p.reward === reward && p.pool === pool; });
+    var shared = rows.filter(function(p) { return p.shared; })[0];
+    var single = rows.filter(function(p) { return !p.shared; })[0];
+    var parts = [];
+    if (single) parts.push(single.unused + ' of ' + single.total + ' single-use codes left');
+    if (shared) parts.push((single ? 'then ' : '') + 'everyone gets <code class="rw-code">' + esc(shared.shared_code) + '</code>');
+    return parts.length ? parts.join(', ') : '<span class="rw-warn">No codes loaded yet</span>';
+  }
+
+  function rwTable(head, rows) {
+    return '<div class="table-wrap"><table><thead><tr>' + head.map(function(h) { return '<th>' + h + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+  }
+
+  function renderRewards(r) {
+    rewards = r;
+    var months = [[r.month.key, r.month.label], [r.month.next, r.month.nextLabel]];
+    if (!$('rw-reward').options.length) {
+      $('rw-reward').innerHTML = r.milestones.map(function(m) { return '<option value="' + m.id + '">' + esc(m.name) + ' (' + m.points + ' pts)</option>'; }).join('');
+      var opts = months.map(function(m) { return '<option value="' + m[0] + '">' + esc(m[1]) + '</option>'; }).join('');
+      $('rw-month').innerHTML = opts;
+      $('rw-gift-month').innerHTML = opts;
+      syncMonthField();
+      fillGift();
+    }
+    var byId = {}, unlockedBy = {}, waitingBy = {}, giftFor = {};
+    r.milestones.forEach(function(m) { byId[m.id] = m; });
+    r.unlocks.forEach(function(u) {
+      unlockedBy[u.badge] = (unlockedBy[u.badge] || 0) + 1;
+      if (!u.code) waitingBy[u.badge] = (waitingBy[u.badge] || 0) + 1;
+    });
+    r.gifts.forEach(function(g) { giftFor[g.month] = g.description; });
+
+    $('rw-body').innerHTML = '<div class="section"><h3 class="head">Badges</h3><div class="rw-grid">' + r.milestones.map(function(m) {
+      var lines = '';
+      if (m.monthly) {
+        months.forEach(function(mo) {
+          lines += '<div class="rw-line"><span class="head">' + esc(mo[1]) + ':</span> ' +
+            (giftFor[mo[0]] ? esc(giftFor[mo[0]]) : '<span class="rw-warn">gift not set</span>') + ' · ' + poolInfo(r, m.id, mo[0]) + '</div>';
+        });
+      } else {
+        lines = '<div class="rw-line">Codes: ' + poolInfo(r, m.id, '') + '</div>';
+      }
+      return '<div class="rw-card"><div class="rw-top"><img src="' + m.image + '" alt="">' +
+        '<div><div class="rw-name head">' + esc(m.name) + '</div><div class="rw-sub">' + m.points + ' pts · ' + esc(m.monthly ? 'that month’s free gift' : m.reward) + '</div></div></div>' +
+        '<div class="rw-line">' + plural(unlockedBy[m.id] || 0, 'player') + ' unlocked' +
+        (waitingBy[m.id] ? ' · <span class="rw-warn">' + waitingBy[m.id] + ' waiting for a code</span>' : '') + '</div>' + lines + '</div>';
+    }).join('') + '</div></div>';
+
+    var L = '<div class="section"><h3 class="head">Unlocked so far<span class="pill">' + r.unlocks.length + '</span></h3>';
+    L += r.unlocks.length ? rwTable(['When', 'Player', 'Customer no.', 'Badge', 'Code'], r.unlocks.map(function(u) {
+      var m = byId[u.badge];
+      return '<tr><td>' + fmtDateTime(u.unlocked_at) + '</td>' +
+        '<td>' + (u.name ? esc(u.name) : dash()) + (u.is_test ? ' <span class="badge b-none">Test</span>' : '') + '</td>' +
+        '<td class="num">' + esc(u.customer_number) + '</td>' +
+        '<td>' + esc(m ? m.name : u.badge) + (m && m.monthly ? ' <span class="muted">· ' + esc(u.monthLabel) + ' gift</span>' : '') + '</td>' +
+        '<td>' + (u.code ? '<code class="rw-code">' + esc(u.code) + '</code>' : '<span class="rw-warn">Waiting for a code</span>') + '</td></tr>';
+    })) : '<div class="card empty">No badges unlocked yet.</div>';
+    L += '</div>';
+
+    L += '<div class="section"><h3 class="head">Closest to their next badge</h3>';
+    L += r.closest.length ? rwTable(['Player', 'Customer no.', 'Total points', 'Next badge', 'Points to go'], r.closest.map(function(c) {
+      return '<tr><td>' + (c.name ? esc(c.name) : dash()) + '</td><td class="num">' + esc(c.customer_number) + '</td>' +
+        '<td class="num">' + c.balance + '</td><td>' + esc(c.next || '') + '</td><td class="num">' + c.needed + '</td></tr>';
+    })) : '<div class="card empty">No points scored yet.</div>';
+    L += '<div class="foot">Total points add up across months. Test accounts are left out.</div></div>';
+
+    L += '<div class="section"><h3 class="head">Monthly podium</h3>';
+    L += r.podium.length ? rwTable(['Month', 'Place', 'Player', 'Customer no.', 'Points that month'], r.podium.map(function(p) {
+      return '<tr><td>' + esc(p.monthLabel) + '</td><td>' + ['', '1st', '2nd', '3rd'][p.place] + '</td>' +
+        '<td>' + (p.name ? esc(p.name) : dash()) + '</td><td class="num">' + esc(p.customer_number) + '</td><td class="num">' + p.points + '</td></tr>';
+    })) : '<div class="card empty">The first podium is decided when the month ends.</div>';
+    L += '<div class="foot">Worked out automatically just after midnight on the 1st, from the month’s leaderboard (test accounts left out).</div></div>';
+    $('rw-lists').innerHTML = L;
+  }
+
+  function syncMonthField() {
+    var m = rewards && rewards.milestones.filter(function(x) { return x.id === $('rw-reward').value; })[0];
+    $('rw-month-wrap').style.display = m && m.monthly ? '' : 'none';
+  }
+  function fillGift() {
+    var g = rewards && rewards.gifts.filter(function(x) { return x.month === $('rw-gift-month').value; })[0];
+    $('rw-gift').value = g ? g.description : '';
+  }
+  $('rw-reward').addEventListener('change', syncMonthField);
+  $('rw-gift-month').addEventListener('change', fillGift);
+  function rwMsg(id, text, isErr) { $(id).textContent = text; $(id).classList.toggle('err', !!isErr); }
+
+  $('rw-codes-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var btn = $('rw-add');
+    btn.disabled = true;
+    rwMsg('rw-codes-msg', '');
+    try {
+      var d = await api('/rewards/codes', 'POST', {
+        reward: $('rw-reward').value, month: $('rw-month').value, codes: $('rw-codes').value, shared: $('rw-shared').checked,
+      });
+      $('rw-codes').value = '';
+      rwMsg('rw-codes-msg', 'Added ' + plural(d.added, 'code') + (d.skipped ? ' (' + d.skipped + ' were already loaded)' : '') + '.' +
+        (d.given ? ' ' + plural(d.given, 'waiting player') + ' got one.' : '') + (d.stillWaiting ? ' ' + d.stillWaiting + ' still waiting.' : ''));
+      loadRewards();
+    } catch (err) {
+      rwMsg('rw-codes-msg', err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('rw-clear').addEventListener('click', async function() {
+    var name = $('rw-reward').selectedOptions[0].textContent;
+    if (!window.confirm('Remove the unused codes for ' + name + '? Codes already given to players stay with them.')) return;
+    try {
+      var d = await api('/rewards/codes/clear', 'POST', { reward: $('rw-reward').value, month: $('rw-month').value });
+      rwMsg('rw-codes-msg', 'Removed ' + plural(d.removed, 'unused code') + '.');
+      loadRewards();
+    } catch (err) {
+      rwMsg('rw-codes-msg', err.message, true);
+    }
+  });
+  $('rw-gift-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    try {
+      var d = await api('/rewards/gift', 'POST', { month: $('rw-gift-month').value, description: $('rw-gift').value });
+      rwMsg('rw-gift-msg', d.description ? 'Saved. Players see it on The ORSY Unlock badge.' : 'Gift cleared.');
+      loadRewards();
+    } catch (err) {
+      rwMsg('rw-gift-msg', err.message, true);
+    }
   });
 
   function openDialog(id) { $('dim').classList.add('show'); $(id).classList.add('show'); }
