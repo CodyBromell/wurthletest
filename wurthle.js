@@ -402,7 +402,10 @@ function anonymiseName(name) {
 router.get("/leaderboard", requireAuth, async (req, res) => {
   try {
     const { customerNumber: me } = req.user;
-    const lb = leaderboardWindow(todayKey());
+    // ?month=YYYY-MM shows a past month's final standings; default is this month.
+    const months = badges.leaderboardMonths(todayKey());
+    const picked = months.find((m) => m.key === String(req.query.month || "")) || months.find((m) => m.current) || months[0];
+    const lb = { month: picked.key, label: picked.name, fullLabel: picked.label, final: !picked.current, ...badges.monthBounds(picked.key) };
 
     // Test accounts are hidden from everyone but themselves, matching the
     // podium badges, which leave them out.
@@ -423,21 +426,43 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
       [lb.start, lb.end, me]
     );
 
+    // Badges and podium medals show next to names (anonymous rows too: a
+    // badge says nothing about who the player is).
+    const badgesBy = {}, podiumBy = {};
+    try {
+      const order = Object.fromEntries(badges.MILESTONES.map((m, i) => [m.id, i]));
+      for (const b of await query(`SELECT customer_number, badge FROM wurthle_badges`)) {
+        if (order[b.badge] === undefined) continue;
+        (badgesBy[b.customer_number] = badgesBy[b.customer_number] || []).push(b.badge);
+      }
+      for (const list of Object.values(badgesBy)) list.sort((a, b) => order[a] - order[b]);
+      for (const p of await query(`SELECT customer_number, month, place FROM wurthle_podium ORDER BY month`)) {
+        (podiumBy[p.customer_number] = podiumBy[p.customer_number] || []).push({ place: p.place, label: badges.monthLabel(p.month) });
+      }
+    } catch (err) {
+      console.error("wurthle/leaderboard badges error:", err);
+    }
+
     const ranked = fullRanked.map((r, i) => ({
       rank: i + 1,
       displayName: r.opt_in ? anonymiseName(r.name) : "Anonymous player",
       points: r.points,
       isMe: r.customer_number === me,
       optedIn: !!r.opt_in,
+      badges: badgesBy[r.customer_number] || [],
+      podium: podiumBy[r.customer_number] || [],
     }));
 
     const top = ranked.slice(0, LEADERBOARD_SIZE);
     const meRow = ranked.find((r) => r.isMe) || null;
 
     res.json({
-      campaign: { start: lb.start, end: lb.end, month: lb.month, label: lb.label, size: LEADERBOARD_SIZE },
+      campaign: { start: lb.start, end: lb.end, month: lb.month, label: lb.label, fullLabel: lb.fullLabel, final: lb.final, size: LEADERBOARD_SIZE },
+      months: months.map((m) => ({ key: m.key, name: m.name, current: m.current })),
       top,
       me: meRow && meRow.rank > LEADERBOARD_SIZE ? meRow : null,
+      myPoints: meRow ? meRow.points : 0,
+      myRank: meRow ? meRow.rank : null,
       totalPlayers: ranked.length,
     });
   } catch (err) {

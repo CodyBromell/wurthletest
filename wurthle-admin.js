@@ -208,6 +208,44 @@ router.get("/daily", requireAdmin, async (req, res) => {
   }
 });
 
+// ─── GET /api/wurthle/admin/leaderboard?month=YYYY-MM ───────────────
+// Full standings for a month (past months are final) with real names, for
+// staff. Same order as the game: points, then who reached the total first.
+// Test accounts are left out.
+router.get("/leaderboard", requireAdmin, async (req, res) => {
+  try {
+    const months = badges.leaderboardMonths(new Date().toISOString().slice(0, 10));
+    const picked = months.find((m) => m.key === String(req.query.month || "")) || months.find((m) => m.current) || months[0];
+    const { start, end } = badges.monthBounds(picked.key);
+    const rows = await query(
+      `SELECT u.customer_number, u.name, u.leaderboard_opt_in AS opt_in,
+              SUM(r.points_earned)::int AS points, COUNT(*)::int AS games, SUM(r.won)::int AS wins,
+              MAX(r.created_at) FILTER (WHERE r.points_earned > 0) AS reached_at
+       FROM wurthle_results r JOIN wurthle_users u ON u.customer_number = r.customer_number
+       WHERE r.puzzle_date BETWEEN ? AND ? AND COALESCE(u.is_test, 0) = 0
+       GROUP BY u.customer_number, u.name, u.leaderboard_opt_in
+       HAVING SUM(r.points_earned) > 0
+       ORDER BY points DESC, reached_at ASC`,
+      [start, end]
+    );
+    const [tests] = await query(
+      `SELECT COUNT(DISTINCT r.customer_number)::int AS n
+       FROM wurthle_results r JOIN wurthle_users u ON u.customer_number = r.customer_number
+       WHERE r.puzzle_date BETWEEN ? AND ? AND COALESCE(u.is_test, 0) = 1 AND r.points_earned > 0`,
+      [start, end]
+    );
+    res.json({
+      months,
+      month: { key: picked.key, label: picked.label, final: !picked.current },
+      rows: rows.map((r, i) => ({ rank: i + 1, ...r })),
+      testAccountsLeftOut: tests ? tests.n : 0,
+    });
+  } catch (err) {
+    console.error("admin/leaderboard error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 // ─── Badges and rewards ─────────────────────────────────────────────
 // GET  /rewards              everything the Rewards tab shows
 // POST /rewards/codes        add codes { reward, month?, codes, shared }

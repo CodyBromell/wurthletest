@@ -121,6 +121,8 @@ ${BASE_CSS}
     padding: 6px 10px; border-radius: 6px; white-space: nowrap; opacity: 0; transition: opacity 0.1s;
   }
   .tip.show { opacity: 1; }
+  .lbm-select { width: auto; padding: 7px 10px; font-size: 13.5px; }
+
   /* Rewards */
   .rw-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
   .rw-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 16px 18px; min-width: 0; }
@@ -217,8 +219,20 @@ ${BASE_CSS}
     <div class="tabs" role="tablist">
       <button class="tab active" role="tab" aria-selected="true" data-tab="report">Daily report</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="players">Players</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="boards">Leaderboards</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="rewards">Rewards</button>
     </div>
+
+    <section class="tab-panel" id="tab-boards" hidden>
+      <div class="rep-head">
+        <div><h2 class="head">Leaderboards</h2><div class="sub">Full standings with real names. Past months are final; this month is live. Test accounts left out.</div></div>
+        <div class="rep-actions">
+          <select class="field lbm-select" id="lbm-month" aria-label="Month"></select>
+          <button class="btn ghost small" id="lbm-csv">Download CSV</button>
+        </div>
+      </div>
+      <div id="lbm-body"><div class="empty">Loading…</div></div>
+    </section>
 
     <section class="tab-panel" id="tab-rewards" hidden>
       <div class="rep-head">
@@ -490,10 +504,13 @@ ${BASE_CSS}
     $('tab-report').hidden = name !== 'report';
     $('tab-players').hidden = name !== 'players';
     $('tab-rewards').hidden = name !== 'rewards';
+    $('tab-boards').hidden = name !== 'boards';
     if (name === 'report') {
       if (!report || reportStale || Date.now() - reportLoadedAt > 60000) loadReport(); else drawCharts();
     } else if (name === 'rewards') {
       loadRewards();
+    } else if (name === 'boards') {
+      loadBoard();
     } else {
       load();
     }
@@ -730,6 +747,62 @@ ${BASE_CSS}
   }, REFRESH_MS);
   document.addEventListener('visibilitychange', function() {
     if (document.visibilityState === 'visible' && token && currentTab === 'report' && Date.now() - reportLoadedAt > REFRESH_MS) loadReport();
+  });
+
+  // ─── Leaderboards (any month) ─────────────────────────────────────
+  var board = null;
+  async function loadBoard() {
+    var month = $('lbm-month').value;
+    try {
+      var d = await api('/leaderboard' + (month ? '?month=' + encodeURIComponent(month) : ''), 'GET', null, 20000);
+      board = d;
+      if (!$('lbm-month').options.length) {
+        $('lbm-month').innerHTML = d.months.map(function(m) {
+          return '<option value="' + m.key + '">' + esc(m.label) + (m.current ? ' (live)' : ' (final)') + '</option>';
+        }).join('');
+      }
+      $('lbm-month').value = d.month.key;
+      renderBoard(d);
+    } catch (e) {
+      if (token) { toast(e.message); $('lbm-body').innerHTML = '<div class="card empty">' + esc(e.message) + '</div>'; }
+    }
+  }
+  function renderBoard(d) {
+    var place = ['', '1st', '2nd', '3rd'];
+    var h = '<div class="section"><h3 class="head">' + esc(d.month.label) + (d.month.final ? ' · final results' : ' · live') +
+      '<span class="pill">' + plural(d.rows.length, 'player') + ' with points</span></h3>';
+    h += d.rows.length ? rwTable(['#', 'Player', 'Customer no.', 'Points', 'Wins', 'Reached total', 'Public board'], d.rows.map(function(r) {
+      return '<tr><td class="num">' + (r.rank <= 3 ? '<span class="head" style="color: var(--wurth-red);">' + place[r.rank] + '</span>' : r.rank) + '</td>' +
+        '<td>' + (r.name ? esc(r.name) : dash()) + '</td>' +
+        '<td class="num">' + esc(r.customer_number) + '</td>' +
+        '<td class="num">' + r.points + '</td>' +
+        '<td class="num">' + r.wins + ' of ' + r.games + '</td>' +
+        '<td>' + fmtDateTime(r.reached_at) + '</td>' +
+        '<td>' + (r.opt_in ? 'Name shown' : '<span class="muted">Anonymous player</span>') + '</td></tr>';
+    })) : '<div class="card empty">No points scored in ' + esc(d.month.label) + '.</div>';
+    h += '<div class="foot">Ties go to whoever reached the total first (the "Reached total" time). ' +
+      (d.month.final ? 'The top three got podium badges.' : 'The top three when the month ends get podium badges.') +
+      (d.testAccountsLeftOut ? ' ' + plural(d.testAccountsLeftOut, 'test account') + ' left out.' : '') + '</div></div>';
+    $('lbm-body').innerHTML = h;
+  }
+  $('lbm-month').addEventListener('change', loadBoard);
+  $('lbm-csv').addEventListener('click', function() {
+    if (!board) return;
+    var cell = function(v) {
+      var s = v === null || v === undefined ? '' : String(v);
+      if (/^[=+@-]/.test(s)) s = "'" + s; // no spreadsheet formulas
+      return /[",]/.test(s) || s.indexOf(String.fromCharCode(10)) >= 0 ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    var lines = [['rank', 'name', 'customer_number', 'points', 'wins', 'games', 'reached_total_at', 'leaderboard_opt_in'].join(',')]
+      .concat(board.rows.map(function(r) {
+        return [r.rank, r.name, r.customer_number, r.points, r.wins, r.games, r.reached_at, r.opt_in ? 'yes' : 'no'].map(cell).join(',');
+      }));
+    var blob = new Blob([String.fromCharCode(65279) + lines.join(String.fromCharCode(13, 10))], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'wurthle-leaderboard-' + board.month.key + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
   });
 
   // ─── Rewards ──────────────────────────────────────────────────────

@@ -44,6 +44,17 @@ function monthName(m) {
 const monthLabel = (m) => `${monthName(m)} ${m.slice(0, 4)}`;
 const isMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m || ""));
 
+// Leaderboard months that can be looked at: November 2026 (the first) to the
+// current month, newest first. Past months are final.
+function leaderboardMonths(dateStr) {
+  const current = monthOf(dateStr);
+  const list = [];
+  for (let m = FIRST_PODIUM_MONTH; m <= current; m = nextMonth(m)) {
+    list.unshift({ key: m, name: monthName(m), label: monthLabel(m), current: m === current });
+  }
+  return list.length ? list : [{ key: current, name: monthName(current), label: monthLabel(current), current: true }];
+}
+
 // ─── Reward codes ────────────────────────────────────────────────────
 const poolFor = (badgeId, month) => (MILESTONE_BY_ID[badgeId] && MILESTONE_BY_ID[badgeId].monthly ? month : "");
 
@@ -209,6 +220,6 @@ async function markSeen(customerNumber, { badges = [], podium = [] } = {}) {
 
 module.exports = {
   MILESTONES, MILESTONE_BY_ID, FIRST_PODIUM_MONTH,
-  monthOf, monthBounds, monthName, monthLabel, nextMonth, isMonth, poolFor,
+  monthOf, monthBounds, monthName, monthLabel, nextMonth, isMonth, poolFor, leaderboardMonths,
   assignCode, assignWaiting, syncBadges, ensurePodiums, badgeState, markSeen,
 };

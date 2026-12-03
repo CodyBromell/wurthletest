@@ -409,7 +409,27 @@ ${BASE_CSS}
   .lb-row.top-1 .lb-rank { background: linear-gradient(135deg, #D4AF37, #B8912E); }
   .lb-row.top-2 .lb-rank { background: linear-gradient(135deg, #B5B5B5, #8E8E8E); }
   .lb-row.top-3 .lb-rank { background: linear-gradient(135deg, #CD7F32, #A4652B); }
-  .lb-name { font-weight: 500; letter-spacing: -0.005em; }
+  .lb-name { font-weight: 500; letter-spacing: -0.005em; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+  .lb-months { display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+  .lb-months::-webkit-scrollbar { display: none; }
+  .lb-months:empty { display: none; }
+  .lb-month {
+    flex-shrink: 0; cursor: pointer; font-family: var(--font-body); font-size: 14px;
+    border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-2);
+    border-radius: 100px; padding: 7px 14px; transition: all 0.15s var(--ease);
+  }
+  .lb-month small { font-size: 12px; color: var(--muted); margin-left: 5px; }
+  .lb-month.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .lb-month.active small { color: rgba(255,255,255,0.7); }
+  .lb-badges { display: inline-flex; align-items: center; gap: 3px; font-style: normal; }
+  .lb-badge { width: 26px; height: 26px; object-fit: contain; display: block; }
+  .lb-pod {
+    font-family: var(--font-head); font-weight: 800; font-size: 12px; letter-spacing: 0.03em; line-height: 1.2;
+    color: #fff; padding: 3px 8px; border-radius: 100px; white-space: nowrap; font-style: normal;
+  }
+  .lb-pod.p1 { background: linear-gradient(135deg, #D4AF37, #B8912E); }
+  .lb-pod.p2 { background: linear-gradient(135deg, #B5B5B5, #8E8E8E); }
+  .lb-pod.p3 { background: linear-gradient(135deg, #CD7F32, #A4652B); }
   .lb-name.anon { color: var(--muted-2); font-style: italic; font-weight: 400; }
   .lb-me-chip {
     display: inline-block; margin-left: 6px;
@@ -847,9 +867,10 @@ ${BASE_CSS}
 
     <!-- ─── Leaderboard tab ─── -->
     <div class="tab-panel" id="tab-leaderboard">
+      <div class="lb-months" id="lb-months" role="group" aria-label="Choose a month"></div>
       <div class="lb-hero">
         <div class="lb-hero-eyebrow" id="lb-eyebrow">This month’s leaderboard</div>
-        <div class="lb-hero-title">Finish in the top three to win a podium badge.</div>
+        <div class="lb-hero-title" id="lb-title">Finish in the top three to win a podium badge.</div>
         <div class="lb-hero-sub" id="lb-sub">Points you win this month count here. The leaderboard starts fresh on the 1st of every month.</div>
         <div class="lb-hero-stats">
           <div>
@@ -1448,11 +1469,14 @@ ${BASE_CSS}
   }
 
   // ─── Leaderboard ──────────────────────────────────────────────────
-  async function loadLeaderboard() {
+  // This month by default; past months (final standings) from the month buttons.
+  let lbMonth = null;
+  async function loadLeaderboard(month) {
+    if (month !== undefined) lbMonth = month;
     const container = document.getElementById('lb-content');
     container.innerHTML = '<div class="lb-empty"><div class="lb-empty-title">Loading…</div></div>';
     try {
-      const data = await api('/leaderboard');
+      const data = await api('/leaderboard' + (lbMonth ? '?month=' + encodeURIComponent(lbMonth) : ''));
       renderLeaderboard(data);
     } catch (err) {
       container.innerHTML = '<div class="lb-empty"><div class="lb-empty-title">Could not load leaderboard</div><div class="lb-empty-sub">' + escapeHtml(err.message) + '</div></div>';
@@ -1461,30 +1485,44 @@ ${BASE_CSS}
 
   function renderLeaderboard(data) {
     const container = document.getElementById('lb-content');
-    const myPts = state && state.campaign ? state.campaign.points : 0;
-    const monthName = (data.campaign && data.campaign.label) || (state && state.campaign && state.campaign.label) || 'This month';
-    document.getElementById('lb-eyebrow').textContent = monthName + ' leaderboard';
-    document.getElementById('lb-sub').textContent = 'Points you win in ' + monthName + ' count here. The leaderboard starts fresh on the 1st of every month.';
+    const c = data.campaign || {};
+    const final = !!c.final;
+    const myPts = data.myPoints !== undefined ? data.myPoints : (state && state.campaign ? state.campaign.points : 0);
+    const monthName = c.label || (state && state.campaign && state.campaign.label) || 'This month';
+
+    // Month buttons: this month first, then past months
+    const months = data.months || [];
+    document.getElementById('lb-months').innerHTML = months.length > 1 ? months.map(function(m) {
+      return '<button class="lb-month' + (m.key === c.month ? ' active' : '') + '" data-month="' + m.key + '" aria-pressed="' + (m.key === c.month) + '">' +
+        escapeHtml(m.name) + '<small>' + (m.current ? 'live' : 'final') + '</small></button>';
+    }).join('') : '';
+
+    document.getElementById('lb-eyebrow').textContent = final ? (c.fullLabel || monthName) + ' · final results' : monthName + ' leaderboard';
+    document.getElementById('lb-title').textContent = final ? 'The ' + monthName + ' top three won podium badges.' : 'Finish in the top three to win a podium badge.';
+    document.getElementById('lb-sub').textContent = final
+      ? 'Final standings for ' + monthName + '. Points from ' + monthName + ' still count towards your badges.'
+      : 'Points you win in ' + monthName + ' count here. The leaderboard starts fresh on the 1st of every month.';
     document.getElementById('lb-my-label').textContent = 'Your ' + monthName.slice(0, 3) + ' points';
     document.getElementById('lb-my-points').textContent = myPts;
     document.getElementById('lb-total').textContent = data.totalPlayers || 0;
 
     // Hero: my rank
     const meInTop = data.top.find(function(r) { return r.isMe; });
-    const meRank = meInTop ? meInTop.rank : (data.me ? data.me.rank : null);
+    const meRank = data.myRank || (meInTop ? meInTop.rank : (data.me ? data.me.rank : null));
     document.getElementById('lb-my-rank').textContent = meRank ? '#' + meRank : '—';
 
-    // Opt-in prompt
+    // Opt-in prompt (this month only)
     const promptEl = document.getElementById('lb-optin-prompt');
-    const needsOptIn = state && !state.leaderboardOptIn && myPts > 0;
+    const needsOptIn = !final && state && !state.leaderboardOptIn && myPts > 0;
     promptEl.style.display = needsOptIn ? 'flex' : 'none';
 
     if (!data.top.length) {
-      container.innerHTML =
-        '<div class="lb-empty">' +
-          '<div class="lb-empty-title">The ' + escapeHtml(monthName) + ' race starts now</div>' +
-          '<div class="lb-empty-sub">Solve today’s Würthle to get on the board. The top three at the end of the month win a podium badge.</div>' +
-        '</div>';
+      container.innerHTML = final
+        ? '<div class="lb-empty"><div class="lb-empty-title">No one scored in ' + escapeHtml(monthName) + '</div></div>'
+        : '<div class="lb-empty">' +
+            '<div class="lb-empty-title">The ' + escapeHtml(monthName) + ' race starts now</div>' +
+            '<div class="lb-empty-sub">Solve today’s Würthle to get on the board. The top three at the end of the month win a podium badge.</div>' +
+          '</div>';
       return;
     }
 
@@ -1495,8 +1533,8 @@ ${BASE_CSS}
       const nameClass = r.optedIn ? 'lb-name' : 'lb-name anon';
       html += '<div class="lb-row' + topClass + meClass + '">' +
         '<div class="lb-rank">' + r.rank + '</div>' +
-        '<div class="' + nameClass + '">' + escapeHtml(r.displayName) +
-          (r.isMe ? '<span class="lb-me-chip">You</span>' : '') +
+        '<div class="' + nameClass + '"><span>' + escapeHtml(r.displayName) + '</span>' +
+          (r.isMe ? '<span class="lb-me-chip">You</span>' : '') + badgeStrip(r) +
         '</div>' +
         '<div class="lb-points">' + r.points + '<span class="lb-points-sub"> pts</span></div>' +
       '</div>';
@@ -1508,7 +1546,7 @@ ${BASE_CSS}
         '<div class="lb-pinned-label">Your position</div>' +
         '<div class="lb-row is-me">' +
           '<div class="lb-rank">#' + data.me.rank + '</div>' +
-          '<div class="lb-name">' + escapeHtml(data.me.displayName) + '<span class="lb-me-chip">You</span></div>' +
+          '<div class="lb-name"><span>' + escapeHtml(data.me.displayName) + '</span><span class="lb-me-chip">You</span>' + badgeStrip(data.me) + '</div>' +
           '<div class="lb-points">' + data.me.points + '<span class="lb-points-sub"> pts</span></div>' +
         '</div>' +
       '</div>';
@@ -1520,6 +1558,20 @@ ${BASE_CSS}
   // ─── Badges ───────────────────────────────────────────────────────
   const LOCK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   const PLACE_WORD = { 1: '1st', 2: '2nd', 3: '3rd' };
+  const MILESTONE_INFO = ${JSON.stringify(Object.fromEntries(MILESTONES.map((m) => [m.id, { name: m.name, image: m.image }])))};
+
+  // Small icons after a name on the leaderboard: podium medals, then badges.
+  function badgeStrip(r) {
+    // A podium result names its month ("Nov 1st") so it isn't mistaken for this month's rank.
+    const icons = (r.podium || []).map(function(p) {
+      return '<span class="lb-pod p' + p.place + '" title="' + PLACE_WORD[p.place] + ' in ' + escapeHtml(p.label) + '">' +
+        escapeHtml(p.label.slice(0, 3)) + ' ' + PLACE_WORD[p.place] + '</span>';
+    }).concat((r.badges || []).map(function(id) {
+      const m = MILESTONE_INFO[id];
+      return m ? '<img class="lb-badge" src="' + m.image + '" alt="' + escapeHtml(m.name) + '" title="' + escapeHtml(m.name) + '">' : '';
+    }));
+    return icons.length ? '<span class="lb-badges">' + icons.join('') + '</span>' : '';
+  }
 
   function medalSvg(place) {
     const rim = { 1: '#D9A520', 2: '#A9AEB5', 3: '#B8733A' }[place] || '#A9AEB5';
@@ -1585,12 +1637,17 @@ ${BASE_CSS}
   let celebrateQueue = [];
   let celebrating = false;
   const seenNow = { badges: [], podium: [] };
+  const celebrated = {}; // shown or queued on this visit
   function queueCelebrations(s) {
     const b = s.badges;
-    if (!b || celebrating || s.mustChangePassword) return;
-    celebrateQueue = b.milestones.filter(function(m) { return m.isNew; }).map(function(m) { return { badge: m }; })
-      .concat(b.podium.filter(function(p) { return p.isNew; }).map(function(p) { return { podium: p }; }));
-    if (celebrateQueue.length) { celebrating = true; setTimeout(nextCelebration, 900); }
+    if (!b || s.mustChangePassword) return;
+    // Anything new joins the end of the queue, even if a pop-up is already showing.
+    const fresh = b.milestones.filter(function(m) { return m.isNew && !celebrated['b:' + m.id]; }).map(function(m) { return { badge: m }; })
+      .concat(b.podium.filter(function(p) { return p.isNew && !celebrated['p:' + p.month]; }).map(function(p) { return { podium: p }; }));
+    fresh.forEach(function(it) { celebrated[it.badge ? 'b:' + it.badge.id : 'p:' + it.podium.month] = true; });
+    if (!fresh.length) return;
+    celebrateQueue = celebrateQueue.concat(fresh);
+    if (!celebrating) { celebrating = true; setTimeout(nextCelebration, 900); }
   }
   function nextCelebration() {
     const item = celebrateQueue.shift();
@@ -1676,6 +1733,10 @@ ${BASE_CSS}
       document.getElementById('tab-' + tab).classList.add('active');
       if (tab === 'leaderboard') loadLeaderboard();
     });
+  });
+  document.getElementById('lb-months').addEventListener('click', function(e) {
+    const b = e.target.closest('.lb-month');
+    if (b) loadLeaderboard(b.dataset.month);
   });
   document.getElementById('gotoleaderboardbtn').addEventListener('click', function() {
     document.querySelector('[data-tab="leaderboard"]').click();
@@ -1789,8 +1850,10 @@ ${BASE_CSS}
     if (!document.getElementById('app-shell').classList.contains('show')) return;
     if (e.target && e.target.closest && e.target.closest('input, textarea')) return;
     if (pwModal.classList.contains('show')) return;
-    if (e.key === 'Escape') closeOverlay();
-    else if (e.key === 'Enter') handleKey('ENTER');
+    if (e.key === 'Escape') { closeOverlay(); return; }
+    // No typing into the board behind a pop-up (badge unlocked, help, stats).
+    if (panels.some(function(p) { return p.classList.contains('show'); })) return;
+    if (e.key === 'Enter') handleKey('ENTER');
     else if (e.key === 'Backspace') handleKey('BACK');
     else if (/^[a-zA-Z]$/.test(e.key) && e.key.length === 1) handleKey(e.key.toUpperCase());
   });
