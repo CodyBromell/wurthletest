@@ -71,7 +71,10 @@ ${BASE_CSS}
   .chk { width: 17px; height: 17px; accent-color: var(--wurth-red); cursor: pointer; vertical-align: middle; }
 
   /* Tabs */
-  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line-2); margin-bottom: 22px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line-2); margin-bottom: 22px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs .tab { flex-shrink: 0; white-space: nowrap; }
+  @media (max-width: 520px) { .tabs .tab { padding: 10px 9px; font-size: 14.5px; } }
   .tab {
     font-family: var(--font-head); font-weight: 800; letter-spacing: 0.03em; font-size: 16px; text-transform: uppercase;
     background: none; border: none; border-bottom: 3px solid transparent; margin-bottom: -1px;
