@@ -423,13 +423,9 @@ ${BASE_CSS}
   .lb-month.active small { color: rgba(255,255,255,0.7); }
   .lb-badges { display: inline-flex; align-items: center; gap: 3px; font-style: normal; }
   .lb-badge { width: 26px; height: 26px; object-fit: contain; display: block; }
-  .lb-pod {
-    font-family: var(--font-head); font-weight: 800; font-size: 12px; letter-spacing: 0.03em; line-height: 1.2;
-    color: #fff; padding: 3px 8px; border-radius: 100px; white-space: nowrap; font-style: normal;
-  }
-  .lb-pod.p1 { background: linear-gradient(135deg, #D4AF37, #B8912E); }
-  .lb-pod.p2 { background: linear-gradient(135deg, #B5B5B5, #8E8E8E); }
-  .lb-pod.p3 { background: linear-gradient(135deg, #CD7F32, #A4652B); }
+  .lb-trophy { display: inline-flex; align-items: center; gap: 2px; font-style: normal; cursor: default; }
+  .lb-trophy svg { width: 24px; height: 24px; display: block; }
+  .lb-trophy small { font-family: var(--font-head); font-weight: 800; font-size: 13px; color: #A8871C; }
   .lb-name.anon { color: var(--muted-2); font-style: italic; font-weight: 400; }
   .lb-me-chip {
     display: inline-block; margin-left: 6px;
@@ -1558,15 +1554,19 @@ ${BASE_CSS}
   // ─── Badges ───────────────────────────────────────────────────────
   const LOCK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   const PLACE_WORD = { 1: '1st', 2: '2nd', 3: '3rd' };
+  const TROPHY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#C9A227"/>' +
+    '<path d="M8 6h8v3.6a4 4 0 0 1-8 0z" fill="#fff"/>' +
+    '<path d="M8 7.2H6.4a1.7 1.7 0 0 0 0 3.4H8.3M16 7.2h1.6a1.7 1.7 0 0 1 0 3.4h-1.9" fill="none" stroke="#fff" stroke-width="1.4"/>' +
+    '<rect x="11" y="13.2" width="2" height="2.6" fill="#fff"/><rect x="8.4" y="15.8" width="7.2" height="1.9" rx="0.6" fill="#fff"/></svg>';
   const MILESTONE_INFO = ${JSON.stringify(Object.fromEntries(MILESTONES.map((m) => [m.id, { name: m.name, image: m.image }])))};
 
   // Small icons after a name on the leaderboard: podium medals, then badges.
   function badgeStrip(r) {
-    // A podium result names its month ("Nov 1st") so it isn't mistaken for this month's rank.
-    const icons = (r.podium || []).map(function(p) {
-      return '<span class="lb-pod p' + p.place + '" title="' + PLACE_WORD[p.place] + ' in ' + escapeHtml(p.label) + '">' +
-        escapeHtml(p.label.slice(0, 3)) + ' ' + PLACE_WORD[p.place] + '</span>';
-    }).concat((r.badges || []).map(function(id) {
+    // Past monthly winners (1st place only) get a gold trophy; hover or tap says which months.
+    const wins = (r.podium || []).filter(function(p) { return p.place === 1; });
+    const tip = wins.length ? 'Won ' + wins.map(function(p) { return p.label; }).join(' and ') : '';
+    const icons = (wins.length ? ['<span class="lb-trophy" role="img" aria-label="' + escapeHtml(tip) + '" title="' + escapeHtml(tip) + '" data-tip="' + escapeHtml(tip) + '">' +
+      TROPHY_SVG + (wins.length > 1 ? '<small>×' + wins.length + '</small>' : '') + '</span>'] : []).concat((r.badges || []).map(function(id) {
       const m = MILESTONE_INFO[id];
       return m ? '<img class="lb-badge" src="' + m.image + '" alt="' + escapeHtml(m.name) + '" title="' + escapeHtml(m.name) + '">' : '';
     }));
@@ -1685,6 +1685,8 @@ ${BASE_CSS}
 
   document.addEventListener('click', async function(e) {
     if (!e.target.closest) return;
+    const trophy = e.target.closest('.lb-trophy');
+    if (trophy) { toast(trophy.dataset.tip, 2200); return; } // phones have no hover
     const copy = e.target.closest('.bd-copy');
     if (copy) {
       try { await navigator.clipboard.writeText(copy.dataset.code); toast('Code copied', 1500); }
