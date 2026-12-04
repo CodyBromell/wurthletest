@@ -774,6 +774,19 @@ ${BASE_CSS}
     to { background-position: 0 160px, 0 160px, 0 160px, 0 160px, 0 160px, 0 240px, 0 240px, 0 240px; }
   }
   @media (prefers-reduced-motion: reduce) { .festive .lb-hero::before { animation: none; } }
+  /* Checked squares become wrapped presents: ribbon cross under the letter, bow on top */
+  .festive .wurthle-tile.wrapped { position: relative; isolation: isolate; }
+  .festive .wurthle-tile.wrapped::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+    background:
+      linear-gradient(to right, transparent 42%, rgba(255,255,255,0.5) 42%, rgba(255,255,255,0.5) 58%, transparent 58%),
+      linear-gradient(to bottom, transparent 42%, rgba(255,255,255,0.5) 42%, rgba(255,255,255,0.5) 58%, transparent 58%);
+  }
+  .festive .wurthle-tile.wrapped::after {
+    content: ''; position: absolute; left: 50%; top: -10px; width: 28px; height: 16px; transform: translateX(-50%); pointer-events: none;
+    background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 18'%3E%3Cpath d='M16 11 C10 0 1 2 3.5 8.5 C5 12.5 12 12.5 16 11Z' fill='%23FFD37A' stroke='%23A8871C' stroke-width='1.3'/%3E%3Cpath d='M16 11 C22 0 31 2 28.5 8.5 C27 12.5 20 12.5 16 11Z' fill='%23FFD37A' stroke='%23A8871C' stroke-width='1.3'/%3E%3Ccircle cx='16' cy='11' r='3.4' fill='%23F2B632' stroke='%23A8871C' stroke-width='1.3'/%3E%3C/svg%3E");
+  }
+  .festive .wurthle-tile.wrapped { text-shadow: 0 1px 2px rgba(0,0,0,0.28); }
   .festive-only { display: none; }
   .festive .festive-only { display: inline; }
 
@@ -1284,6 +1297,7 @@ ${BASE_CSS}
     const c = COLOURS[res];
     tile.textContent = letter;
     tile.style.background = c.bg; tile.style.color = c.fg; tile.style.borderColor = c.bg;
+    tile.classList.add('wrapped'); // a wrapped present in December (CSS)
     const priority = { correct: 3, present: 2, absent: 1 };
     if (!keyStates[letter] || priority[res] > priority[keyStates[letter]]) {
       keyStates[letter] = res;
