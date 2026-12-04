@@ -738,6 +738,45 @@ ${BASE_CSS}
   .bm-body .bd-code { text-align: left; margin-top: 14px; }
   .bm-actions { margin-top: 18px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 
+  /* ─── December: festive touches (body.festive) ───────────── */
+  .title-word { position: relative; display: inline-block; }
+  .festive .title-word::before {
+    content: ''; position: absolute; pointer-events: none;
+    left: -0.16em; top: -0.36em; width: 0.66em; height: 0.56em; transform: rotate(-16deg);
+    background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 54'%3E%3Cpath d='M8 42 Q18 8 44 6 Q60 6 57 27 Q52 15 42 17 Q34 21 34 42 Z' fill='%23CC0000'/%3E%3Crect x='3' y='37' width='40' height='13' rx='6.5' fill='%23FFFFFF' stroke='%23E0DDD6' stroke-width='1.5'/%3E%3Ccircle cx='56' cy='30' r='6.5' fill='%23FFFFFF' stroke='%23E0DDD6' stroke-width='1.5'/%3E%3C/svg%3E");
+  }
+  .festive .lb-hero::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0.75;
+    background-image:
+      radial-gradient(3px 3px at 20px 30px, #fff 40%, transparent),
+      radial-gradient(2px 2px at 90px 110px, #fff 40%, transparent),
+      radial-gradient(3px 3px at 140px 60px, #fff 40%, transparent),
+      radial-gradient(2px 2px at 60px 150px, #fff 40%, transparent),
+      radial-gradient(2.5px 2.5px at 115px 15px, #fff 40%, transparent),
+      radial-gradient(4px 4px at 40px 80px, #fff 40%, transparent),
+      radial-gradient(3px 3px at 190px 200px, #fff 40%, transparent),
+      radial-gradient(3.5px 3.5px at 120px 170px, #fff 40%, transparent);
+    background-size: 160px 160px, 160px 160px, 160px 160px, 160px 160px, 160px 160px, 240px 240px, 240px 240px, 240px 240px;
+    animation: wurthleSnow 14s linear infinite;
+  }
+  .festive .lb-hero > * { position: relative; z-index: 1; }
+  /* Christmas doodle pattern behind the writing, darkened so white text stays readable */
+  .festive .lb-hero {
+    background:
+      linear-gradient(160deg, rgba(58, 0, 6, 0.62) 0%, rgba(30, 0, 3, 0.74) 100%),
+      #8E0B13 url('/festive/xmas-pattern.webp') center / cover no-repeat;
+  }
+  .festive .lb-hero-eyebrow { color: #FFD37A; }
+  .festive .bd-progress { background: rgba(255, 255, 255, 0.24); }
+  .festive .bd-progress-fill { background: #FFD37A; }
+  @keyframes wurthleSnow {
+    from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+    to { background-position: 0 160px, 0 160px, 0 160px, 0 160px, 0 160px, 0 240px, 0 240px, 0 240px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .festive .lb-hero::before { animation: none; } }
+  .festive-only { display: none; }
+  .festive .festive-only { display: inline; }
+
   /* Small phones (320–360px wide): keep the board and keyboard on screen */
   @media (max-width: 360px) {
     .wurthle-wrap { padding: 14px 8px 48px; }
@@ -760,7 +799,7 @@ ${BASE_CSS}
   <!-- ─── Login screen ─── -->
   <div id="login-screen" class="login-screen">
     <img class="login-logo" src="${WURTH_LOGO_SRC}" alt="Würth" />
-    <div class="login-title">Würthle</div>
+    <div class="login-title"><span class="title-word">Würthle</span></div>
     <div class="login-sub">Play the daily word puzzle and collect loyalty points with your Würth customer number.</div>
 
     <div class="auth-tabs" role="tablist">
@@ -820,7 +859,7 @@ ${BASE_CSS}
       <div class="game-header">
         <button id="helpbtn" class="icon-btn" title="How to play" aria-label="How to play">?</button>
         <div class="brand-block">
-          <div class="brand-title">W&uuml;rthle</div>
+          <div class="brand-title"><span class="title-word">W&uuml;rthle</span></div>
           <div class="brand-sub" id="datelabel">Daily word</div>
         </div>
         <button id="statsbtn" class="icon-btn" title="Statistics" aria-label="Statistics">
@@ -958,7 +997,7 @@ ${BASE_CSS}
       </div>
     </div>
 
-    <div class="footer-note">Würth UK Ltd · <a href="/wurthle/terms">Terms &amp; Conditions</a></div>
+    <div class="footer-note"><span class="festive-only">Merry Christmas · </span>Würth UK Ltd · <a href="/wurthle/terms">Terms &amp; Conditions</a></div>
   </div>
 </div>
 
@@ -1091,6 +1130,9 @@ ${BASE_CSS}
   };
   const MAX_ATTEMPTS = 5;
   const TOKEN_KEY = 'wurthle_session';
+  // Festive look in December; the sign-in screen goes by the device's date,
+  // the game by the server's puzzle date (applyState).
+  if (new Date().getMonth() === 11) document.body.classList.add('festive');
   try { localStorage.removeItem('wurthle_jwt'); } catch (e) {}
 
   // Storage can be blocked (private modes, strict settings); the game still works, you just sign in each visit.
@@ -1332,7 +1374,9 @@ ${BASE_CSS}
   function showEndPanel(won, attempts, pointsEarned, balance) {
     document.getElementById('endpanel').style.display = 'block';
     if (won) {
-      const labels = ['Genius!','Impressive!','Splendid!','Great!','Phew!'];
+      const labels = document.body.classList.contains('festive')
+        ? ['Ho ho ho!', 'Cracker!', 'Jolly good!', 'Merry and bright!', 'Phew, just in time!']
+        : ['Genius!','Impressive!','Splendid!','Great!','Phew!'];
       document.getElementById('endstatus').textContent = labels[attempts - 1] || 'Solved!';
       const doubled = state && state.doublePoints && state.doublePoints.today;
       document.getElementById('endpoints').innerHTML = 'Solved in ' + attempts + '/' + MAX_ATTEMPTS + ' · <strong>+' + pointsEarned + ' pts' + (doubled ? ' (double points!)' : '') + '</strong> · Total: ' + balance + ' pts';
@@ -1392,7 +1436,16 @@ ${BASE_CSS}
     document.getElementById('points-val').textContent = s.pointsForToday + ' pts';
     renderDoublePoints(s);
     document.getElementById('puzzle-no').textContent = 'Puzzle #' + s.today.puzzleNo;
-    document.getElementById('datelabel').textContent = new Date(s.today.date + 'T00:00:00').toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long'});
+    // December is festive (server's date, so it starts and stops with the puzzle day).
+    const festive = s.today.date.slice(5, 7) === '12';
+    document.body.classList.toggle('festive', festive);
+    let dateText = new Date(s.today.date + 'T00:00:00').toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long'});
+    if (festive) {
+      const toXmas = 25 - Number(s.today.date.slice(8, 10));
+      if (toXmas > 0) dateText += ' · ' + toXmas + (toXmas === 1 ? ' day' : ' days') + ' to Christmas';
+      else if (toXmas === 0) dateText += ' · Merry Christmas!';
+    }
+    document.getElementById('datelabel').textContent = dateText;
 
     document.getElementById('acc-balance').textContent = s.balance + ' pts';
     document.getElementById('acc-played').textContent = s.stats.played;
@@ -1493,10 +1546,13 @@ ${BASE_CSS}
         escapeHtml(m.name) + '<small>' + (m.current ? 'live' : 'final') + '</small></button>';
     }).join('') : '';
 
-    document.getElementById('lb-eyebrow').textContent = final ? (c.fullLabel || monthName) + ' · final results' : monthName + ' leaderboard';
-    document.getElementById('lb-title').textContent = final ? 'The ' + monthName + ' top three won podium badges.' : 'Finish in the top three to win a podium badge.';
+    const xmas = !final && /-12$/.test(c.month || '');
+    document.getElementById('lb-eyebrow').textContent = final ? (c.fullLabel || monthName) + ' · final results' : xmas ? 'Christmas leaderboard' : monthName + ' leaderboard';
+    document.getElementById('lb-title').textContent = final ? 'The ' + monthName + ' top three won podium badges.'
+      : xmas ? 'Make the nice list: finish in the top three to win a podium badge.' : 'Finish in the top three to win a podium badge.';
     document.getElementById('lb-sub').textContent = final
       ? 'Final standings for ' + monthName + '. Points from ' + monthName + ' still count towards your badges.'
+      : xmas ? 'Points you win in December count here. The leaderboard starts fresh on 1 January.'
       : 'Points you win in ' + monthName + ' count here. The leaderboard starts fresh on the 1st of every month.';
     document.getElementById('lb-my-label').textContent = 'Your ' + monthName.slice(0, 3) + ' points';
     document.getElementById('lb-my-points').textContent = myPts;
@@ -1516,7 +1572,7 @@ ${BASE_CSS}
       container.innerHTML = final
         ? '<div class="lb-empty"><div class="lb-empty-title">No one scored in ' + escapeHtml(monthName) + '</div></div>'
         : '<div class="lb-empty">' +
-            '<div class="lb-empty-title">The ' + escapeHtml(monthName) + ' race starts now</div>' +
+            '<div class="lb-empty-title">The ' + (xmas ? 'Christmas' : escapeHtml(monthName)) + ' race starts now</div>' +
             '<div class="lb-empty-sub">Solve today’s Würthle to get on the board. The top three at the end of the month win a podium badge.</div>' +
           '</div>';
       return;
@@ -1839,7 +1895,7 @@ ${BASE_CSS}
       return a.result.map(function(s) { return emoji[s]; }).join('');
     }).join('\\n');
     const won = state.today.won;
-    const text = 'Würthle #' + state.today.puzzleNo + ' ' + (won ? state.today.attempts.length + '/' + MAX_ATTEMPTS : 'X/' + MAX_ATTEMPTS) + '\\n\\n' + lines + '\\n\\nPlay daily at wurth.co.uk/wurthle';
+    const text = 'Würthle #' + state.today.puzzleNo + ' ' + (won ? state.today.attempts.length + '/' + MAX_ATTEMPTS : 'X/' + MAX_ATTEMPTS) + (document.body.classList.contains('festive') ? ' 🎄' : '') + '\\n\\n' + lines + '\\n\\nPlay daily at wurth.co.uk/wurthle';
     try {
       if (navigator.share) { await navigator.share({ text: text }); }
       else { await navigator.clipboard.writeText(text); toast('Copied to clipboard'); }
